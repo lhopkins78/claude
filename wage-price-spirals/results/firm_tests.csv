@@ -1,0 +1,16 @@
+test,coef,se,n,r2,mean,latest,max
+UK plans: expected wage growth <- CPI inflation,0.256,0.034,57,,,,
+UK plans: expected price growth <- expected wage growth,0.924,0.143,57,,,,
+UK plans: expected price growth <- expected wage growth (controlling for CPI),0.408,0.126,57,,,,
+UK plans: loop gain (product),0.236,0.048,57,,,,
+UK plans: expected wage growth <- firms' 1-year CPI expectation (2022+),0.396,0.069,54,,,,
+UK outcomes: realised price growth in 12 months <- expected now,1.005,0.211,106,0.468,,,
+UK outcomes: realised wage growth in 12 months <- expected now,1.204,0.097,42,0.819,,,
+UK outcomes: realised unit cost growth in 12 months <- expected now,1.05,0.103,15,0.802,,,
+UK anchoring: firms' cpi_1y expectation <- actual CPI (2022+),0.549,0.046,54,,4.301,3.435,
+UK anchoring: firms' cpi_3y expectation <- actual CPI (2022+),0.157,0.015,54,,3.094,2.749,
+US anchoring: BIE 1-year unit-cost expectation <- actual CPI (2011+),0.239,0.012,179,,2.194,2.512,3.79
+US anchoring: BIE 5-10-year unit-cost expectation <- actual CPI (2011+),0.08,0.008,60,,2.814,2.775,3.479
+US anchoring: SoFIE firms' 1-year CPI expectation <- actual CPI (2018+),0.627,0.073,34,,3.729,3.5,7.3
+US: SoFIE firms' 5-year CPI expectation (October waves),,,9,,3.667,3.3,5.4
+US outcomes: realised unit-cost growth in 12 months <- expected now (BIE),1.071,0.196,170,0.473,,,

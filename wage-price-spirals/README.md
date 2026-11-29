@@ -27,7 +27,7 @@ The main samples start in 1955. There are three sample windows: the full sample,
    - The test then checks what happens over the next 8 quarters.
 5. **Sustained acceleration spells.** These are windows where inflation and wage growth both rise in at least 5 of 8 consecutive quarters.
 
-Reproduce: `./download_data.sh && python build_data.py && python analysis.py && python union_test.py && python policy_test.py && python panel_test.py && python tvp_sector_test.py` (needs pandas, statsmodels, matplotlib, openpyxl).
+Reproduce: `./download_data.sh && python build_data.py && python analysis.py && python union_test.py && python policy_test.py && python panel_test.py && python tvp_sector_test.py && python firm_expectations.py` (needs pandas, statsmodels, matplotlib, openpyxl).
 
 ## Results
 
@@ -244,6 +244,47 @@ Halving or doubling the drift leaves the peak in 1974–75 and doesn't change th
 | UK 1989–2026 | 0.69 (p≥1 = 0.12, not rejected) | 0.19 |
 
 UK services: prices ← wages 0.96, wages ← prices 0.72.
+
+### 9. Firm-survey expectations
+
+`firm_expectations.py` uses three surveys:
+- **Bank of England Decision Maker Panel** (UK, monthly 2017–2026; CPI expectations from May 2022).
+- **Atlanta Fed Business Inflation Expectations** (US, monthly 2011–2026).
+- **Cleveland Fed Survey of Firms' Inflation Expectations** (US, quarterly 2018–2026).
+
+Regressions use monthly data with HAC(12) standard errors.
+
+**The loop inside UK firms' plans (2022–26).**
+
+| Test | Estimate |
+|---|---|
+| Expected pay growth ← CPI | 0.26 (SE 0.03) |
+| Expected price growth ← expected pay growth | 0.92 (SE 0.14); 0.41 holding CPI fixed |
+| Loop gain | 0.24 (SE 0.05) |
+
+The asymmetry matches the macro estimates: pass-through into prices is full, and pay catch-up is weak.
+
+**Plans predict outcomes.** These are regressions of realised growth 12 months later on today's expectation.
+
+| Outcome | Coefficient | R² |
+|---|---|---|
+| UK own prices | 1.00 | 0.47 |
+| UK pay | 1.20 | 0.82 |
+| US unit costs | 1.07 | 0.47 |
+
+**Anchoring.** Each figure is the rise in firms' expectations per 1pp of actual CPI inflation.
+
+| Expectation | Sensitivity |
+|---|---|
+| UK CPI 1 year ahead | 0.55 |
+| UK CPI 3 years ahead | 0.16 (peak 4.4% in 2022, now 2.7%) |
+| US CPI 1 year ahead (SoFIE) | 0.63 |
+| US unit costs 1 year ahead (BIE) | 0.24 |
+| US unit costs 5–10 years ahead (BIE) | 0.08 |
+
+US firms' 5-year CPI expectations peaked at 5.4% (Oct 2022) and are 3.3% now, well above market measures.
+
+**2026 energy shock.** UK firms' expected price growth rose from 3.5% to 4.1% in 2026Q2 and is 4.0% now. Expected pay growth fell to 3.3%, and 3-year CPI expectations stayed at 2.7–2.9%. So far this is a price shock without a pay response.
 
 ## How this fits the literature
 

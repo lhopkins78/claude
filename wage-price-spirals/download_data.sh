@@ -31,3 +31,6 @@ curl -sf -o oecd_cpi.csv -H "$H" "$B/OECD.SDD.TPS,DSD_PRICES@DF_PRICES_ALL,/$C.Q
 curl -sf -o oecd_tud_all.csv -H "$H" "$B/OECD.ELS.SAE,DSD_TUD_CBC@DF_TUD,/$C.......?startPeriod=1955"
 curl -sf -o oecd_cbc_all.csv -H "$H" "$B/OECD.ELS.SAE,DSD_TUD_CBC@DF_CBC,/$C.......?startPeriod=1955"
 curl -sf -o oecd_eo_unr.csv -H "$H" "$B/OECD.ECO.MAD,DSD_EO@DF_EO,/$C.UNR.A?startPeriod=1955"
+curl -sfL -A "Mozilla/5.0" -o dmp_monthly.xlsx "https://www.bankofengland.co.uk/-/media/boe/files/decision-maker-panel-survey/2026/monthly-dmp-data-october-2026.xlsx"
+curl -sfL -A "Mozilla/5.0" -o bie.xlsx "https://www.atlantafed.org/-/media/Project/Atlanta/FRBA/Documents/research-and-data/data/business-inflation-expectations/bie-data.xlsx"
+curl -sfL -A "Mozilla/5.0" -o sofie.xlsx "https://www.clevelandfed.org/-/media/files/webcharts/survey_of_firms/sofie_statistics.xlsx"
