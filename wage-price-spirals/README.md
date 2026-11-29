@@ -1,6 +1,14 @@
 # Do wage-price spirals exist? Evidence from the US and UK, 1950s–2026
 
-**Short answer:** only under specific conditions. Wages and prices fed on each other strongly enough to sustain a spiral in roughly 1965–1981. That was a period of high and unanchored inflation, widespread wage indexation and accommodative monetary policy. Since the early 1980s the feedback loop in both countries has been far too weak to sustain itself. That includes the 2021–23 inflation surge, where prices led, real wages fell and inflation came down without wages driving it back up.
+**Short answer:** wage-price spirals are a conditional, mostly historical phenomenon.
+
+- **When the loop was strong.** Wages and prices fed each other most strongly from the late 1960s to the early 1980s, when inflation was unanchored, pay was indexed and real interest rates were negative.
+- **Where it reached spiral strength.** Even then, a self-sustaining loop (loop gain ≥ 1) is clear only in the US and Canada; the UK came close, depending on the wage measure.
+- **When it broke.** Across 13 OECD economies the loop then weakened: in the US in the early 1980s, in the UK not until the 1990s. A spiral is rejected everywhere for 1983–2019.
+- **What broke it.** Credibility and anchored long-term expectations, not the level of interest rates, wage-price controls or weaker unions.
+- **2021–23.** The loop stayed weak. Firms' own plans show why: they pass pay rises fully into prices, but their pay barely responds to inflation.
+- **What remains.** The remaining loop sits in services, especially UK services, where a spiral can't be ruled out.
+- **The anchor.** Firms' long-term inflation expectations sit above target (UK 2.7%, US 3.3%), so the anchor is looser than market measures suggest.
 
 ## Data
 
