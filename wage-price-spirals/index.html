@@ -104,6 +104,10 @@ td.lo { color: var(--verdict-no); font-weight: 500; }
 
 ul.plain { margin: 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: 0.5rem; }
 .sources { font-size: 0.9rem; color: var(--ink-2); border-top: 1px solid var(--rule); padding-top: 1.5rem; display: flex; flex-direction: column; gap: 0.6rem; }
+.refs { font-size: 0.85rem; gap: 0.35rem; }
+table.lit td { white-space: normal; text-align: left; vertical-align: top; min-width: 14rem; line-height: 1.45; font-family: var(--font-body); font-size: 0.88rem; }
+table.lit td:first-child { min-width: 9rem; font-family: var(--font-display); font-weight: 600; }
+table.lit th { text-align: left; }
 .sources code { font-family: var(--font-data); font-size: 0.82rem; }
 a { color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
@@ -387,6 +391,47 @@ a { color: var(--accent); }
   </section>
 
   <section>
+    <h2>10. How this fits the research</h2>
+    <p class="prose">Most of the headline findings here agree with recent work. Spirals are rare and short-lived in the anchored era, pass-through depends on the regime, and 2021–23 was driven by price shocks rather than wages. The table sets out where this analysis confirms that literature and where it adds something.</p>
+    <div class="tbl-wrap">
+      <table class="lit">
+        <thead><tr><th>Question</th><th>What recent research finds</th><th>What this analysis adds</th></tr></thead>
+        <tbody>
+          <tr><td>How often do spirals happen?</td><td>Episodes of jointly accelerating wages and prices across 30+ advanced economies since the 1960s were usually short-lived, and inflation tended to level off afterwards (Alvarez et al., IMF 2022).</td><td>Confirms this for the US and UK with the same definition (half of eight episodes saw higher inflation two years on). Also asks whether the loop was strong enough to sustain itself, which an episode count can’t answer.</td></tr>
+          <tr><td>What makes a spiral self-sustaining?</td><td>Lorenzoni and Werning (2023) model a spiral as wages and prices taking turns to catch up. It lasts as long as the original scarcity (for example energy) persists, so rising wages alone don’t mean it is out of control.</td><td>Turns “self-sustaining” into a testable threshold: the product of the two long-run pass-through rates must reach 1. This gives a direct p-value for the spiral hypothesis in each era (rejected for 1983–2019 in both countries, not rejected for 1955–82).</td></tr>
+          <tr><td>Has wage-to-price pass-through fallen?</td><td>Yes. In the US it is close to zero since the early 2000s, linked to import competition and concentration (Heise, Karahan and Şahin 2022). It is lower in low-inflation regimes in both the euro area and the US (Bobeica et al., ECB 2019, 2021).</td><td>Extends the comparison back to 1955 and to the UK. Finds the UK price-from-wages channel has climbed back to about 0.55 since 2021, while the wage-from-prices channel stays weak. That separates which half of the loop to monitor.</td></tr>
+          <tr><td>What drove 2021–23?</td><td>Mainly price shocks given wages (energy, food, shortages); tight labour markets mattered later and more persistently (Bernanke and Blanchard, US and 11 economies, 2023–25). The UK has stickier wage and price inflation (Haskel et al., BoE 2023).</td><td>Reaches the same conclusion with a different, reduced-form method. Prices led, real wages fell 4–5%, and the UK episode starting in 2022 Q4 ended with inflation down 8 points. The UK’s greater stickiness shows up here as a higher price-from-wages coefficient.</td></tr>
+          <tr><td>Do unions explain the change?</td><td>Lower union bargaining power can account for much of the flatter Phillips curve, with steeper curves where density is higher (Ratner and Sim, Fed 2022). Declining worker power since the 1980s explains several US trends (Stansbury and Summers 2020).</td><td>Puts density in a direct horse race with the monetary regime. Density matters in the US but is close to a time trend. In the UK and pooled data the regime wins when measured as a pre-1983 dummy. The US spiral ran while density was already falling. This suggests unions amplify the loop rather than switch it on.</td></tr>
+          <tr><td>Did policy rules change?</td><td>The Fed responded less than one-for-one to expected inflation before 1979 and more strongly after, so pre-Volcker policy allowed self-fulfilling inflation (Clarida, Galí and Gertler 2000). The post-1979 evidence is less robust (Mavroeidis 2010).</td><td>Reproduces the pattern with a simple rule (0.81 before, 1.43 after). Adds that real rates in 2021–23 were as negative as in the 1970s, so the stance alone can’t explain why no spiral followed.</td></tr>
+          <tr><td>Do controls work?</td><td>Nixon’s controls lowered the core price level by 3–4% by early 1974. Most of that was reversed after decontrol, which explains much of 1974’s double-digit core inflation (Blinder and Newton 1981). Evidence on UK incomes policies from the 1970s is mixed (Henry and Ormerod 1978).</td><td>Applies one before/during/after comparison to six US and UK policies. Wage growth rebounded after five of six, and the UK Social Contract is the one that achieved a sustained cut. The individual episodes are well studied; the consistent cross-country comparison is less common.</td></tr>
+          <tr><td>What role do expectations play?</td><td>Across 100+ inflation shocks, countries with anchored expectations or a record of low inflation were more likely to bring inflation down (Ari et al., IMF 2023). Recent firm surveys and experiments find that the expectations-to-pay link exists but is modest and depends on how anchored expectations are (2025–26 working papers).</td><td>Measures anchoring directly. The sensitivity of US 10-year expectations to actual inflation fell from 0.43 to 0.05, and pay still tracks expected inflation. This pins the break in the loop on expectations no longer following inflation, rather than on pay becoming insensitive to it.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="prose"><strong>What is genuinely new here</strong> is modest but real:</p>
+    <ul class="plain prose">
+      <li>A formal test of the spiral threshold (loop gain ≥ 1) with confidence intervals, era by era.</li>
+      <li>One consistent framework spanning 70 years of US and UK data, from the 1950s through 2026, including the post-2021 period.</li>
+      <li>The finding that the two countries’ pre-1983 loops ran in opposite directions: US wages followed prices, while UK wages led them.</li>
+      <li>A direct comparison of unions, the policy stance, controls and expectations in the same data.</li>
+    </ul>
+    <p class="prose"><strong>Where it falls short of the frontier:</strong></p>
+    <ul class="plain prose">
+      <li>It uses reduced-form regressions without the structural identification of Bernanke–Blanchard or Lorenzoni–Werning, so it shows co-movement and timing, not causes.</li>
+      <li>It covers two countries rather than the 30+ in the IMF database.</li>
+      <li>It has no sector-level data, although pass-through differs sharply between services and goods.</li>
+      <li>Its expectations data start too late to show how expectations came loose in the 1970s.</li>
+    </ul>
+    <p class="prose"><strong>How it could be developed:</strong></p>
+    <ul class="plain prose">
+      <li>Extend the loop-gain test to the OECD panel. The same ICTWSS database also records wage indexation and bargaining coordination, which would test the union and indexation story across many more cases.</li>
+      <li>Estimate the loop gain with time-varying coefficients instead of fixed eras.</li>
+      <li>Split prices into services and goods.</li>
+      <li>Add firm survey expectations (the Bank of England’s Decision Maker Panel, the Atlanta Fed business survey). These would test the 2026 energy-price shock, where the Bank of England’s latest reports see few signs of second-round effects so far.</li>
+    </ul>
+  </section>
+
+  <section>
     <h2>Caveats</h2>
     <ul class="plain prose">
       <li><strong>A gain near 1 does not prove that wages caused the inflation.</strong> When expectations are unanchored or money is loose, every nominal series trends up together. That is why the 1970s gain is necessary for a spiral, not proof of one. Oil shocks and monetary policy were first-order drivers.</li>
@@ -400,7 +445,23 @@ a { color: var(--accent); }
 
   <div class="sources">
     <p><strong>Data.</strong> US: <code>CPIAUCSL</code>, <code>COMPNFB</code>, <code>ULCNFB</code>, <code>UNRATE</code> from FRED. UK: Bank of England <em>A millennium of macroeconomic data</em> v3.1, extended with ONS <code>D7BT</code> (CPI), <code>KAB9</code> (AWE) and <code>MGSX</code> (unemployment). Union density: OECD/AIAS ICTWSS (OECD DF_TUD). Policy rates: FRED <code>FEDFUNDS</code>; Bank of England Bank Rate (<code>BOERUKM</code>, IADB <code>IUMABEDR</code>). Expectations: University of Michigan (<code>MICH</code>), Cleveland Fed 10-year (<code>EXPINF10YR</code>), Bank of England Millennium dataset sheet Q7 (UK, to 2016). Last observation 2026 Q3.</p>
-    <p><strong>Reference.</strong> Alvarez, J. et al. (2022), “Wage-Price Spirals: What is the Historical Evidence?”, IMF Working Paper 22/221.</p>
+    <p><strong>References.</strong></p>
+    <ul class="plain refs">
+      <li>Alvarez, J., Bluedorn, J., Hansen, N.-J., Huang, Y., Pugacheva, E. and Sollaci, A. (2022), <a href="https://www.imf.org/en/publications/wp/issues/2022/11/11/wage-price-spirals-what-is-the-historical-evidence-525073">Wage-Price Spirals: What is the Historical Evidence?</a>, IMF WP/22/221.</li>
+      <li>Ari, A., Mulas-Granados, C., Mylonas, V., Ratnovski, L. and Zhao, W. (2023), <a href="https://www.imf.org/en/publications/wp/issues/2023/09/13/one-hundred-inflation-shocks-seven-stylized-facts-539159">One Hundred Inflation Shocks: Seven Stylized Facts</a>, IMF WP/23/190.</li>
+      <li>Bernanke, B. and Blanchard, O. (2025), <a href="https://www.aeaweb.org/doi/10.1257/mac.20230195">What Caused the US Pandemic-Era Inflation?</a>, AEJ: Macroeconomics; and (2024) <a href="https://www.nber.org/papers/w32532">An Analysis of Pandemic-Era Inflation in 11 Economies</a>, NBER WP 32532.</li>
+      <li>Blinder, A. and Newton, W. (1981), <a href="https://www.nber.org/papers/w0279">The 1971–1974 Controls Program and the Price Level: An Econometric Post-Mortem</a>, Journal of Monetary Economics 8(1).</li>
+      <li>Bobeica, E., Ciccarelli, M. and Vansteenkiste, I. (2019), <a href="https://www.ecb.europa.eu/pub/pdf/scpwps/ecb.wp2235~69b97077ff.en.pdf">The Link Between Labor Cost and Price Inflation in the Euro Area</a>, ECB WP 2235; and (2021) <a href="https://www.suerf.org/publications/suerf-policy-notes-and-briefs/why-did-the-pass-through-from-labor-cost-to-price-inflation-decline-in-the-us">US follow-up</a>, ECB WP 2583.</li>
+      <li>Boissay, F., De Fiore, F., Igan, D., Pierres Tejada, A. and Rees, D. (2022), <a href="https://www.bis.org/publ/bisbull53.htm">Are Major Advanced Economies on the Verge of a Wage-Price Spiral?</a>, BIS Bulletin 53.</li>
+      <li>Clarida, R., Galí, J. and Gertler, M. (2000), <a href="https://www.nber.org/papers/w6442">Monetary Policy Rules and Macroeconomic Stability</a>, QJE 115(1); see also <a href="https://m.nber.org/conferences/2007/si2007/EFSF/mavroeidis.pdf">Mavroeidis</a> on robustness.</li>
+      <li>Haskel, J., Martin, J. and Brandt, L. (2023), <a href="https://www.bankofengland.co.uk/-/media/boe/files/speech/2023/november/recent-uk-inflation-an-application-of-the-bernanke-blanchard-model-paper.pdf">Recent UK Inflation: An Application of the Bernanke–Blanchard Model</a>, Bank of England.</li>
+      <li>Heise, S., Karahan, F. and Şahin, A. (2022), <a href="https://www.nber.org/papers/w27663">The Missing Inflation Puzzle: The Role of the Wage-Price Pass-Through</a>, JMCB 54(S1).</li>
+      <li>Henry, S. G. B. and Ormerod, P. (1978), <a href="https://ideas.repec.org/a/cup/nierev/v85y1978ip31-39_6.html">Incomes Policy and Wage Inflation: Empirical Evidence for the UK 1961–1977</a>, National Institute Economic Review 85.</li>
+      <li>Lorenzoni, G. and Werning, I. (2023), <a href="https://www.brookings.edu/articles/wage-price-spirals/">Wage-Price Spirals</a>, Brookings Papers on Economic Activity, Fall.</li>
+      <li>Ratner, D. and Sim, J. (2022), <a href="https://www.federalreserve.gov/econres/feds/who-killed-the-phillips-curve-a-murder-mystery.htm">Who Killed the Phillips Curve? A Murder Mystery</a>, FEDS 2022-028.</li>
+      <li>Stansbury, A. and Summers, L. (2020), <a href="https://www.brookings.edu/articles/declining-worker-power-and-american-economic-performance/">The Declining Worker Power Hypothesis</a>, Brookings Papers on Economic Activity, Spring.</li>
+      <li>Recent working papers on expectations and pass-through: <a href="https://www.nber.org/system/files/working_papers/w33799/w33799.pdf">Firms’ Inflation and Wage Expectations</a> (NBER WP 33799); <a href="https://www.tcd.ie/Economics/TEP/2026/TEP0926.pdf">The Puzzle of a Missing Wage-Price Spiral</a> (TCD 2026). Bank of England <a href="https://www.bankofengland.co.uk/-/media/boe/files/monetary-policy-report/2026/november/monetary-policy-report-november-2026.pdf">Monetary Policy Report, November 2026</a>.</li>
+    </ul>
   </div>
 </div>
 

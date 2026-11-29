@@ -196,6 +196,33 @@ A spiral needs both pass-through rates near 1 at once. Wages currently respond o
 - Medium-term inflation expectations: 5-year, 5-year-forward breakevens and firm surveys.
 - Pay settlements that cite past inflation.
 
+## How this fits the literature
+
+Most headline findings agree with recent work; the contribution is in how they are tested and combined.
+
+| Topic | Existing research | What this analysis adds |
+|---|---|---|
+| Frequency of spirals | Spiral-type episodes since the 1960s across 30+ advanced economies were usually short-lived ([Alvarez et al., IMF 2022](https://www.imf.org/en/publications/wp/issues/2022/11/11/wage-price-spirals-what-is-the-historical-evidence-525073)) | Confirms this for the US and UK, and adds a test of whether the loop could sustain itself |
+| Mechanism | A spiral is a catch-up process that lasts as long as the underlying scarcity ([Lorenzoni & Werning 2023](https://www.brookings.edu/articles/wage-price-spirals/)) | A formal threshold test (loop gain ≥ 1) with p-values by era |
+| Wage-to-price pass-through | Close to zero in the US since the early 2000s ([Heise, Karahan & Şahin 2022](https://www.nber.org/papers/w27663)); lower in low-inflation regimes ([Bobeica et al., ECB 2019](https://www.ecb.europa.eu/pub/pdf/scpwps/ecb.wp2235~69b97077ff.en.pdf)) | Back to 1955 and for the UK; UK price-from-wages has recovered to about 0.55 since 2021 |
+| 2021–23 | Mainly price shocks; labour-market tightness more persistent ([Bernanke & Blanchard 2024–25](https://www.nber.org/papers/w32532); [Haskel et al., BoE 2023](https://www.bankofengland.co.uk/-/media/boe/files/speech/2023/november/recent-uk-inflation-an-application-of-the-bernanke-blanchard-model-paper.pdf)) | Same conclusion from a different, reduced-form method |
+| Unions | Lower bargaining power flattened the Phillips curve ([Ratner & Sim 2022](https://www.federalreserve.gov/econres/feds/who-killed-the-phillips-curve-a-murder-mystery.htm); [Stansbury & Summers 2020](https://www.brookings.edu/articles/declining-worker-power-and-american-economic-performance/)) | A horse race between density and the monetary regime: mixed results, so unions look like an amplifier |
+| Policy rules | Pre-1979 Fed broke the Taylor principle ([Clarida, Galí & Gertler 2000](https://www.nber.org/papers/w6442)) | Replicated (0.81 before, 1.43 after); 2021–23 real rates as negative as the 1970s, yet no spiral |
+| Controls | Nixon controls mostly reversed after decontrol ([Blinder & Newton 1981](https://www.nber.org/papers/w0279)); UK incomes-policy evidence mixed ([Henry & Ormerod 1978](https://ideas.repec.org/a/cup/nierev/v85y1978ip31-39_6.html)) | One consistent comparison across six policies: wage growth rebounded after five |
+| Expectations | Anchored expectations predict successful disinflation ([Ari et al., IMF 2023](https://www.imf.org/en/publications/wp/issues/2023/09/13/one-hundred-inflation-shocks-seven-stylized-facts-539159)) | Sensitivity of US 10-year expectations to actual inflation fell from 0.43 to 0.05, while pay still follows expected inflation |
+
+**Limits relative to the frontier:**
+- Reduced-form regressions, not structural identification.
+- Two countries only.
+- No sector-level data.
+- Expectations data start after the 1970s.
+
+**Possible extensions:**
+- An OECD panel using ICTWSS indexation and coordination variables.
+- Time-varying coefficients.
+- A services/goods split.
+- Firm-survey expectations, to monitor the 2026 energy shock.
+
 ## Interpretation and caveats
 
 - **A spiral is a regime, not a law.** Strong two-way pass-through shows up only when inflation expectations were unanchored and indexation was common. Examples are US COLAs and the UK's 1973–74 threshold agreements. Monetary policy also accommodated in those years.
