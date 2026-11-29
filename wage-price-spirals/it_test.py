@@ -17,6 +17,8 @@ DiD for adopter i = (gain_i,post - gain_i,pre) - mean over clean controls of the
 Inference: bootstrap over adopters; randomisation inference (adoption dates reassigned at random
 among all countries, 1985-2005); placebo test with every date moved 10 years earlier; leave-one-out.
 Event-study profile: 8-year rolling windows centred k years from adoption, adopters minus controls.
+Japan's deflationary 2000s give extreme wage coefficients (tiny CPI variance), so the components are
+also shown with Japan dropped from the controls.
 Robustness: explicit national targeters only (Canada, UK, Sweden, Finland, Norway); dropping Germany
 (already a credible low-inflation central bank).
 
@@ -63,13 +65,13 @@ def windows(t0, pre=40, gap=4, post=40):
             (t0 + pd.DateOffset(months=3 * gap), t0 + pd.DateOffset(months=3 * (gap + post) - 3)))
 
 
-def did(P, adopt, treated, method="index", component=0):
+def did(P, adopt, treated, method="index", component=0, exclude_controls=()):
     """component 0 = gain, 1 = wages<-prices, 2 = prices<-wages"""
     rows = []
     for c in treated:
         t0 = adopt[c]
         (a0, b0), (a1, b1) = windows(t0)
-        controls = [k for k, d in adopt.items() if k != c and (d is None or pd.Timestamp(d) > b1)]
+        controls = [k for k, d in adopt.items() if k != c and k not in exclude_controls and (d is None or pd.Timestamp(d) > b1)]
         gi = [gain_window(P[c], a0, b0, method)[component], gain_window(P[c], a1, b1, method)[component]]
         gc = [(gain_window(P[k], a0, b0, method)[component], gain_window(P[k], a1, b1, method)[component]) for k in controls]
         gc = [x for x in gc if np.isfinite(x[0]) and np.isfinite(x[1])]
@@ -89,7 +91,7 @@ def summarise(t, B=4999):
             "share_negative": float((v < 0).mean()), "n": int(len(v))}
 
 
-def randomisation(P, observed, treated_n, method="index", R=999):
+def randomisation(P, observed, treated_n, method="index", R=199):
     """Reassign adoption dates at random (uniform 1985Q1-2005Q4) to a random set of countries of the same
     size; all others are controls. p = share of placebo ATTs at least as negative as the observed one."""
     qs = pd.date_range("1985-01-01", "2005-10-01", freq="QS")
@@ -155,6 +157,10 @@ def main():
     S["adl"] = summarise(t); t.round(3).to_csv(RES / "it_did_countries_adl.csv", index=False)
     print("ADL(2) long-run gain:", {k: np.round(v, 3) for k, v in S["adl"].items()})
 
+    for comp, lab in [(0, "gain"), (1, "wages_from_prices"), (2, "prices_from_wages")]:
+        t = did(P, ADOPT, EARLY, component=comp, exclude_controls=("JPN",))
+        S[f"{lab}_controls_ex_japan"] = summarise(t)
+        print(lab, "controls without Japan:", {k: np.round(v, 3) for k, v in S[f"{lab}_controls_ex_japan"].items()})
     t = did(P, ADOPT, NATIONAL)
     S["national_only"] = summarise(t)
     print("national targeters only:", {k: np.round(v, 3) for k, v in S["national_only"].items()})

@@ -10,7 +10,7 @@
   - The UK loop is mainly a tight-labour-market phenomenon: 0.90 when unemployment is below trend, 0.04 when above.
 - **2021–23.** The loop stayed weak.
 - **Today.** UK services can't be ruled out (gain 0.69), but that test has low power. Firm surveys are monitoring evidence, not tests.
-- **Explanation.** Central bank credibility fits the record best, but it is not yet tested directly.
+- **Explanation.** Central bank credibility fits the record best. Formal inflation targets made no robust difference: the loop had mostly faded before adoption (section 11).
 
 ## Data
 
@@ -37,7 +37,7 @@ The main samples start in 1955. There are three sample windows: the full sample,
    - The test then checks what happens over the next 8 quarters.
 5. **Sustained acceleration spells.** These are windows where inflation and wage growth both rise in at least 5 of 8 consecutive quarters.
 
-Reproduce: `./download_data.sh && python build_data.py && python analysis.py && python union_test.py && python policy_test.py && python panel_test.py && python tvp_sector_test.py && python firm_expectations.py && python revisions.py` (needs pandas, statsmodels, matplotlib, openpyxl).
+Reproduce: `./download_data.sh && python build_data.py && python analysis.py && python union_test.py && python policy_test.py && python panel_test.py && python tvp_sector_test.py && python firm_expectations.py && python revisions.py && python it_test.py` (needs pandas, statsmodels, matplotlib, openpyxl).
 
 ## Results
 
@@ -325,6 +325,28 @@ US firms' 5-year CPI expectations peaked at 5.4% (Oct 2022) and are 3.3% now, we
   - UK services is a failure to reject, with power ≈ 1/3.
   - The firm-survey results are descriptive.
   - The union results are reconciled, with the price-side finding the most consistent.
+
+### 11. Did inflation targeting break the loop? (`it_test.py`)
+
+**Design.** A stacked difference-in-differences over 13 OECD economies.
+- **Adopters:** Canada 1991, UK 1992, Sweden/Finland 1993, Norway 2001, and Belgium/Germany/France/Italy/Netherlands at the ECB start (1999).
+- **Clean controls:** US (target from 2012), Japan (2013) and Denmark (peg).
+- **Outcome:** the loop gain over the 10 years before adoption vs the 10 years after.
+
+**Results.**
+
+| Test | Effect on loop gain |
+|---|---|
+| Main | −0.10 (90% CI −0.18 to −0.03); 8/10 negative; randomisation p = 0.14 |
+| ADL measure | +0.03 (no effect) |
+| Japan dropped from controls | +0.04 (no effect) |
+| National targeters only | −0.06 (not significant) |
+| Placebo (dates 10 years earlier) | +0.18 |
+
+- **Components** (Japan dropped from controls): prices ← wages fell by 0.21 (CI −0.43 to −0.00); wages ← prices rose by 0.50.
+- **Event study:** flat around adoption; slightly negative only 8–10 years later.
+
+**Reading.** The loop had largely faded before formal targets in most countries, so adoption made no robust difference to the loop gain. The credibility that mattered was earned earlier (early-1980s disinflations, Bundesbank, ERM), and targets locked it in. The consistent change after adoption is lower pass-through of wage costs into prices (cf. Taylor 2000).
 
 ## How this fits the literature
 
