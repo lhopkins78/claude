@@ -1,0 +1,271 @@
+country                       sample      direction     F     p  sum_x  long_run   n
+     US               Full 1955-2026 prices → wages 4.383 0.002  0.429     0.621 283
+     US               Full 1955-2026 wages → prices 8.684 0.000  0.326     0.917 283
+     US High-inflation era 1955-1982 prices → wages 4.999 0.001  0.507     0.622 108
+     US High-inflation era 1955-1982 wages → prices 1.397 0.241  0.258     1.813 108
+     US       Anchored era 1983-2019 prices → wages 1.459 0.218  0.316     0.319 144
+     US       Anchored era 1983-2019 wages → prices 1.947 0.106  0.144     0.233 144
+     UK               Full 1955-2026 prices → wages 1.572 0.182  0.445     0.920 283
+     UK               Full 1955-2026 wages → prices 6.729 0.000  0.490     0.847 283
+     UK High-inflation era 1955-1982 prices → wages 1.823 0.131  0.507     0.808 108
+     UK High-inflation era 1955-1982 wages → prices 7.540 0.000  0.864     0.937 108
+     UK       Anchored era 1983-2019 prices → wages 0.369 0.830  0.121     0.374 144
+     UK       Anchored era 1983-2019 wages → prices 2.170 0.076  0.191     0.655 144
+country                       sample  wage_from_price  wfp_se  price_from_wage  pfw_se  loop_gain  gain_90ci_lo  gain_90ci_hi  p_gain_ge_1
+     US               Full 1955-2026             0.61    0.10             0.91    0.18       0.56          0.32          0.79         0.00
+     US High-inflation era 1955-1982             0.62    0.06             1.80    0.61       1.12          0.47          1.77         0.62
+     US       Anchored era 1983-2019             0.40    0.21             0.30    0.13       0.12         -0.01          0.25         0.00
+     UK               Full 1955-2026             0.96    0.20             0.86    0.10       0.82          0.50          1.15         0.19
+     UK High-inflation era 1955-1982             0.84    0.20             0.95    0.10       0.80          0.46          1.13         0.16
+     UK       Anchored era 1983-2019             0.48    0.41             0.71    0.37       0.34         -0.22          0.91         0.03
+US {
+ "sustained_spirals": [
+  [
+   "1949Q3",
+   "1951Q4"
+  ],
+  [
+   "1967Q1",
+   "1970Q1"
+  ],
+  [
+   "1972Q3",
+   "1975Q2"
+  ],
+  [
+   "1978Q2",
+   "1981Q1"
+  ],
+  [
+   "1998Q2",
+   "2000Q1"
+  ]
+ ],
+ "var_max_eigen": {
+  "Full 1955-2026": 0.921497205458133,
+  "High-inflation era 1955-1982": 0.9277825512970439,
+  "Anchored era 1983-2019": 0.9098840024844117
+ },
+ "irf_cum8": {
+  "Full 1955-2026": {
+   "wages_after_price_shock": 0.32777921217993816,
+   "prices_after_wage_shock": 0.3464979352020924
+  },
+  "High-inflation era 1955-1982": {
+   "wages_after_price_shock": 0.552248671620378,
+   "prices_after_wage_shock": 0.4053195810309652
+  },
+  "Anchored era 1983-2019": {
+   "wages_after_price_shock": 0.09251073456638541,
+   "prices_after_wage_shock": 0.07077150064347934
+  }
+ },
+ "episodes": {
+  "n": 4,
+  "n_with_8q": 4,
+  "share_infl_higher_after_8q": 0.5,
+  "median_change_infl_8q": 0.48596039744538366,
+  "median_change_realw_8q": 0.32280352238878285
+ }
+}
+ start  infl_t  wage_t  realw_t  u_t  infl_t8  wage_t8  realw_t8  u_t8  infl_higher_after_8q
+1951Q2     9.2     9.4      0.3  3.1      0.9      6.2       5.3   2.6                 False
+1968Q2     4.1     7.2      3.1  3.6      6.0      7.3       1.2   4.8                  True
+1973Q3     6.8     7.9      1.0  4.8      8.7     10.0       1.3   8.5                  True
+1979Q3    11.7     9.9     -1.8  5.9     10.9      9.4      -1.4   7.4                 False
+        CPI inflation %  ...  Unemployment %
+decade                   ...                
+1950                1.7  ...             5.0
+1960                2.3  ...             4.8
+1970                7.1  ...             6.2
+1980                5.6  ...             7.3
+1990                3.0  ...             5.8
+2000                2.6  ...             5.5
+2010                1.8  ...             6.2
+2020                3.9  ...             4.8
+
+[8 rows x 4 columns]
+UK {
+ "sustained_spirals": [
+  [
+   "1969Q2",
+   "1971Q3"
+  ],
+  [
+   "1973Q2",
+   "1975Q2"
+  ],
+  [
+   "1978Q2",
+   "1980Q3"
+  ],
+  [
+   "1988Q3",
+   "1990Q3"
+  ],
+  [
+   "2015Q3",
+   "2017Q4"
+  ]
+ ],
+ "var_max_eigen": {
+  "Full 1955-2026": 0.9548747200671859,
+  "High-inflation era 1955-1982": 1.0255499292473869,
+  "Anchored era 1983-2019": 0.971377085699897
+ },
+ "irf_cum8": {
+  "Full 1955-2026": {
+   "wages_after_price_shock": 0.3308754053221104,
+   "prices_after_wage_shock": 0.4490403518455698
+  },
+  "High-inflation era 1955-1982": {
+   "wages_after_price_shock": 0.3325523410056965,
+   "prices_after_wage_shock": 0.5850214100420172
+  },
+  "Anchored era 1983-2019": {
+   "wages_after_price_shock": -0.00010606994280563942,
+   "prices_after_wage_shock": 0.18973595964511478
+  }
+ },
+ "episodes": {
+  "n": 4,
+  "n_with_8q": 4,
+  "share_infl_higher_after_8q": 0.5,
+  "median_change_infl_8q": -0.49351265952716217,
+  "median_change_realw_8q": -1.3474456980979812
+ }
+}
+ start  infl_t  wage_t  realw_t  u_t  infl_t8  wage_t8  realw_t8  u_t8  infl_higher_after_8q
+1979Q3    13.5    17.1      3.5  5.4     11.5     12.5       1.0   9.9                 False
+1989Q2     5.3     9.9      4.6  7.2      8.4      7.8      -0.6   8.7                  True
+2016Q4     1.2     2.6      1.3  4.7      2.3      3.5       1.2   4.0                  True
+2022Q4    10.8     6.2     -4.6  3.9      2.5      6.1       3.6   4.4                 False
+        CPI inflation %  ...  Unemployment %
+decade                   ...                
+1950                3.5  ...             2.0
+1960                3.3  ...             2.7
+1970               12.0  ...             4.6
+1980                6.5  ...             9.9
+1990                3.3  ...             8.2
+2000                1.8  ...             5.4
+2010                2.2  ...             6.0
+2020                4.2  ...             4.4
+
+[8 rows x 4 columns]
+{
+ "US_ulc_granger": [
+  {
+   "sample": "Full 1955-2026",
+   "direction": "prices \u2192 ULC",
+   "F": 8.157909349966056,
+   "p": 3.181171496363537e-06,
+   "sum_x": 0.915400584483229,
+   "long_run": 0.8641602952745654,
+   "n": 283
+  },
+  {
+   "sample": "Full 1955-2026",
+   "direction": "ULC \u2192 prices",
+   "F": 2.402078218010045,
+   "p": 0.050240609217500565,
+   "sum_x": 0.1740633458046981,
+   "long_run": 0.5520091164374326,
+   "n": 283
+  },
+  {
+   "sample": "High-inflation era 1955-1982",
+   "direction": "prices \u2192 ULC",
+   "F": 6.300607073272309,
+   "p": 0.00015338030677048147,
+   "sum_x": 1.0245253132904486,
+   "long_run": 1.0567817388372378,
+   "n": 108
+  },
+  {
+   "sample": "High-inflation era 1955-1982",
+   "direction": "ULC \u2192 prices",
+   "F": 2.705649388391714,
+   "p": 0.034844706925480265,
+   "sum_x": 0.12981525889036144,
+   "long_run": 1.3691780458899039,
+   "n": 108
+  },
+  {
+   "sample": "Anchored era 1983-2019",
+   "direction": "prices \u2192 ULC",
+   "F": 5.370432780855173,
+   "p": 0.000490095147823987,
+   "sum_x": 0.8762850660588368,
+   "long_run": 0.5399292602858589,
+   "n": 144
+  },
+  {
+   "sample": "Anchored era 1983-2019",
+   "direction": "ULC \u2192 prices",
+   "F": 1.72615817126015,
+   "p": 0.1479940667441367,
+   "sum_x": 0.1355831043399563,
+   "long_run": 0.2142906381576435,
+   "n": 144
+  }
+ ],
+ "US_ulc_loop_gain": [
+  {
+   "sample": "Full 1955-2026",
+   "wage_from_price": 0.908,
+   "wfp_se": 0.079,
+   "price_from_wage": 0.664,
+   "pfw_se": 0.126,
+   "loop_gain": 0.603,
+   "gain_90ci_lo": 0.396,
+   "gain_90ci_hi": 0.81,
+   "p_gain_ge_1": 0.001
+  },
+  {
+   "sample": "High-inflation era 1955-1982",
+   "wage_from_price": 1.043,
+   "wfp_se": 0.093,
+   "price_from_wage": 1.212,
+   "pfw_se": 0.354,
+   "loop_gain": 1.264,
+   "gain_90ci_lo": 0.629,
+   "gain_90ci_hi": 1.899,
+   "p_gain_ge_1": 0.753
+  },
+  {
+   "sample": "Anchored era 1983-2019",
+   "wage_from_price": 0.607,
+   "wfp_se": 0.148,
+   "price_from_wage": 0.331,
+   "pfw_se": 0.169,
+   "loop_gain": 0.201,
+   "gain_90ci_lo": 0.014,
+   "gain_90ci_hi": 0.388,
+   "p_gain_ge_1": 0.0
+  }
+ ],
+ "UK_1963_loop_gain": [
+  {
+   "sample": "Full 1963-2026",
+   "wage_from_price": 0.97,
+   "wfp_se": 0.206,
+   "price_from_wage": 0.856,
+   "pfw_se": 0.112,
+   "loop_gain": 0.831,
+   "gain_90ci_lo": 0.489,
+   "gain_90ci_hi": 1.172,
+   "p_gain_ge_1": 0.208
+  },
+  {
+   "sample": "High-inflation era 1963-1982",
+   "wage_from_price": 0.802,
+   "wfp_se": 0.183,
+   "price_from_wage": 0.994,
+   "pfw_se": 0.131,
+   "loop_gain": 0.798,
+   "gain_90ci_lo": 0.452,
+   "gain_90ci_hi": 1.143,
+   "p_gain_ge_1": 0.168
+  }
+ ]
+}

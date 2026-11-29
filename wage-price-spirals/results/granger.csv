@@ -1,0 +1,13 @@
+country,sample,direction,F,p,sum_x,long_run,n
+US,Full 1955-2026,prices → wages,4.3827,0.0019,0.4287,0.6215,283
+US,Full 1955-2026,wages → prices,8.6841,0.0,0.3265,0.917,283
+US,High-inflation era 1955-1982,prices → wages,4.9986,0.0011,0.5072,0.6221,108
+US,High-inflation era 1955-1982,wages → prices,1.3971,0.2409,0.2577,1.8133,108
+US,Anchored era 1983-2019,prices → wages,1.4594,0.2182,0.3163,0.319,144
+US,Anchored era 1983-2019,wages → prices,1.9472,0.1064,0.1439,0.233,144
+UK,Full 1955-2026,prices → wages,1.5717,0.1821,0.4447,0.9197,283
+UK,Full 1955-2026,wages → prices,6.7292,0.0,0.4896,0.8466,283
+UK,High-inflation era 1955-1982,prices → wages,1.8234,0.1307,0.5071,0.8079,108
+UK,High-inflation era 1955-1982,wages → prices,7.5401,0.0,0.8642,0.9368,108
+UK,Anchored era 1983-2019,prices → wages,0.3691,0.8303,0.1207,0.3735,144
+UK,Anchored era 1983-2019,wages → prices,2.1696,0.0759,0.1908,0.655,144

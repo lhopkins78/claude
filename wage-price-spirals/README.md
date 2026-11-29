@@ -1,0 +1,122 @@
+# Do wage-price spirals exist? Evidence from the US and UK, 1950s–2026
+
+**Short answer:** only under specific conditions. Wages and prices fed on each other strongly enough to sustain a spiral in roughly 1965–1981. That was a period of high and unanchored inflation, widespread wage indexation and accommodative monetary policy. Since the early 1980s the feedback loop in both countries has been far too weak to sustain itself. That includes the 2021–23 inflation surge, where prices led, real wages fell and inflation came down without wages driving it back up.
+
+## Data
+
+Quarterly data. Growth rates are annualised log changes for the regressions and year-on-year changes for the episode analysis.
+
+| | US (1948Q1–2026Q3) | UK (1950Q1–2026Q3) |
+|---|---|---|
+| Prices | CPI-U (FRED `CPIAUCSL`) | BoE *Millennium* spliced CPI to 2016, extended with ONS CPI `D7BT` |
+| Wages | Compensation per hour, nonfarm business (`COMPNFB`); unit labour cost (`ULCNFB`) as a robustness check | BoE spliced Average Weekly Earnings to 2016, extended with ONS AWE `KAB9` |
+| Slack | Unemployment rate (`UNRATE`) | BoE annual unemployment, interpolated, to 1970; ONS LFS rate `MGSX` from 1971 |
+
+The main samples start in 1955. There are three sample windows: the full sample, a **high-inflation era (1955–1982)** and an **anchored era (1983–2019)**. The anchored era starts after the Volcker and early-Thatcher disinflations and ends before the pandemic.
+
+## Tests
+
+1. **Granger causality.** Do lags of price inflation help predict wage growth, and the other way round? Each test controls for own lags and unemployment, uses 4 lags and HAC standard errors.
+2. **Loop gain.** This is the core test of the spiral mechanism.
+   - θ<sub>w</sub> is the long-run pass-through from inflation into wage growth. θ<sub>p</sub> is the pass-through from wage growth into inflation. Both come from ADL(4) models with unemployment as a control.
+   - A shock only keeps amplifying through the loop if **θ<sub>w</sub>·θ<sub>p</sub> ≥ 1**. Below 1, each round of catch-up is smaller than the last and the process dies out.
+   - The table reports a delta-method 90% confidence interval and the one-sided p-value for H₀: gain ≥ 1.
+3. **VAR(4) impulse responses**, with variables ordered unemployment, wages, prices. If a 1pp price shock raises wages, does that feed back into prices?
+4. **Spiral-episode event study**, using the definition from Alvarez et al. (IMF WP/22/221).
+   - An episode starts when, in at least 3 of 4 quarters, inflation and wage growth both accelerate, real wage growth is flat or falling, and unemployment is flat or falling.
+   - The test then checks what happens over the next 8 quarters.
+5. **Sustained acceleration spells.** These are windows where inflation and wage growth both rise in at least 5 of 8 consecutive quarters.
+
+Reproduce: `./download_data.sh && python build_data.py && python analysis.py` (needs pandas, statsmodels, matplotlib, openpyxl).
+
+## Results
+
+![History](figures/1_history.png)
+
+### 1. Loop gain: a spiral was possible only in the high-inflation era
+
+| | θ<sub>w</sub> (wages ← prices) | θ<sub>p</sub> (prices ← wages) | Loop gain | 90% CI | p (H₀: gain ≥ 1) |
+|---|---|---|---|---|---|
+| **US** 1955–2026 | 0.61 | 0.91 | 0.56 | 0.32 – 0.79 | 0.001 |
+| **US** 1955–1982 | 0.62 | 1.80 | **1.12** | 0.47 – 1.77 | 0.62 |
+| **US** 1983–2019 | 0.40 | 0.30 | **0.12** | −0.01 – 0.25 | <0.001 |
+| **UK** 1955–2026 | 0.96 | 0.86 | 0.83 | 0.50 – 1.15 | 0.19 |
+| **UK** 1955–1982 | 0.84 | 0.95 | **0.80** | 0.46 – 1.13 | 0.16 |
+| **UK** 1983–2019 | 0.48 | 0.71 | **0.34** | −0.22 – 0.91 | 0.03 |
+
+- **1955–82:** the spiral hypothesis cannot be rejected in either country. The point estimates are close to 1, so wage and price increases were passed through almost one-for-one.
+- **1983–2019:** a self-sustaining spiral is rejected in both countries.
+- **Robustness checks give the same picture:**
+  - Using US unit labour costs instead of hourly compensation gives 1.26 (1955–82) and 0.20 (1983–2019).
+  - Starting the UK sample in 1963, when monthly earnings data begin, gives 0.80.
+
+Rolling 20-year windows show when the loop was strong. The rolling windows use a simpler one-year-ahead indexation regression, because ADL long-run multipliers blow up when inflation is close to a unit root.
+
+- The gain only reaches the threshold of 1 in windows ending in the mid-1970s (US peak 1.04, UK peak 1.18) and around 1980 in the US.
+- It collapses in the 2000s.
+- In the latest window it is 0.06 in the US and 0.16 in the UK.
+
+![Rolling pass-through](figures/2_rolling_passthrough.png)
+
+### 2. Granger causality: the direction differed between the two countries
+
+| p-values | US prices→wages | US wages→prices | UK prices→wages | UK wages→prices |
+|---|---|---|---|---|
+| 1955–2026 | 0.002 | <0.001 | 0.18 | <0.001 |
+| 1955–1982 | **0.001** | 0.24 | 0.13 | **<0.001** |
+| 1983–2019 | 0.22 | 0.11 | 0.83 | 0.08 |
+
+- **US, before 1983:** wages *followed* prices. This is consistent with cost-of-living (COLA) clauses in union contracts.
+- **UK, before 1983:** wage growth *led* inflation, the "wage-push" pattern of the 1970s. Cross-correlations agree: UK wage growth peaks 1–2 quarters ahead of inflation in 1965–82.
+- **Anchored era:** neither direction is significant at 5% in either country.
+
+### 3. VAR impulse responses: the feedback has largely vanished
+
+![VAR IRFs](figures/3_var_irfs.png)
+
+- **Before 1983:** a 1pp inflation shock raised wage growth for 3–4 years, and a wage shock raised inflation for just as long.
+- **After 1983:** both responses are small and short-lived. In the US the wage response turns slightly negative after a year, and the price response to wages is close to zero after 6 quarters.
+- **System persistence:** the largest VAR root falls from 1.03 to 0.97 in the UK and from 0.93 to 0.91 in the US. The UK pre-1983 system is explosive, which is the formal signature of a spiral.
+
+### 4. Spiral-type episodes rarely led to sustained acceleration
+
+![Episode paths](figures/4_episode_paths.png)
+
+The IMF definition flags 4 episodes in each country:
+
+| Country | Episodes |
+|---|---|
+| US | 1951Q2, 1968Q2, 1973Q3, 1979Q3 |
+| UK | 1979Q3, 1989Q2, 2016Q4, 2022Q4 |
+
+- Inflation was higher 8 quarters later in only 2 of the 4 episodes in each country.
+- Median change in inflation 8 quarters later: +0.5pp in the US and −0.5pp in the UK. This matches the IMF's cross-country finding that such episodes usually fizzle out.
+
+Strict "both accelerating" spells:
+
+| Country | Spells |
+|---|---|
+| US | 1967–70, 1972–75, 1978–81, plus Korea in 1949–51 and a mild one in 1998–2000 |
+| UK | 1969–71, 1973–75, 1978–80, 1988–90, 2015–17 |
+
+### 5. 2021–2026: prices led and wages caught up, but there was no spiral
+
+![Recent](figures/5_recent.png)
+
+- **Prices moved first.** Inflation peaked at 8.6% (US, 2022Q2) and 10.8% (UK, 2022Q4), well ahead of wage growth, and real wages fell by up to 5.3% (US) and 4.6% (UK).
+- **Then wages caught up.** UK wage growth peaked at 8.3% in 2023Q2, after inflation had already started falling.
+- **The 2022Q4 UK episode is the clearest counter-example** to the spiral story. Inflation fell from 10.8% to 2.5% within 8 quarters even as real wages recovered by 3.6pp.
+- **One thing to watch:** the UK's rolling price-from-wages coefficient has risen back to about 0.55. Wage costs are feeding into prices, especially services, more than in the 2010s. Wages are not responding strongly to past inflation (0.29), though, so the loop gain stays low at 0.16.
+
+## Interpretation and caveats
+
+- **A spiral is a regime, not a law.** Strong two-way pass-through shows up only when inflation expectations were unanchored and indexation was common. Examples are US COLAs and the UK's 1973–74 threshold agreements. Monetary policy also accommodated in those years.
+- **These tests cannot separate a true spiral from common nominal drift.** With unanchored expectations or loose money, every nominal variable trends together with coefficients near 1. A gain near 1 in the 1970s is therefore *necessary* for a spiral but does not prove that wage bargaining *caused* the inflation. Oil shocks and monetary policy were first-order drivers.
+- **Choice of measures.** Wage measures differ between the countries: US compensation per hour includes benefits, while UK AWE is weekly earnings. The UK quarterly earnings data before 1963 are partly interpolated from annual figures. The 2020 US wage spike is a composition effect: low-paid workers lost their jobs, which pushed up the average.
+- **Precision.** Long-run multipliers are imprecise when inflation is highly persistent; see the wide 1955–82 confidence intervals. The episode analysis rests on few events.
+- **Regime dates.** The breaks (1983, 2019) were chosen in advance, not estimated.
+
+## Files
+
+- `build_data.py`: builds `data/us_q.csv` and `data/uk_q.csv` from `data/raw`.
+- `analysis.py`: runs all the tests, writing results to `results/` (CSV plus `summary.json`) and figures to `figures/`.
