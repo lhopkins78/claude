@@ -13,3 +13,9 @@ curl -sfL -o kab9.csv "${ons}/employmentandlabourmarket/peopleinwork/earningsand
 curl -sfL -o mgsx.csv "${ons}/employmentandlabourmarket/peoplenotinwork/unemployment/timeseries/mgsx/lms"
 curl -sf -o oecd_tud.csv -H "Accept: application/vnd.sdmx.data+csv; charset=utf-8" \
   "https://sdmx.oecd.org/public/rest/data/OECD.ELS.SAE,DSD_TUD_CBC@DF_TUD,/USA+GBR.......?startPeriod=1950"
+
+for s in FEDFUNDS BOERUKM MICH EXPINF10YR; do
+  curl -sf -o "$s.csv" "https://fred.stlouisfed.org/graph/fredgraph.csv?id=$s"
+done
+curl -sfL -A "Mozilla/5.0" -o bankrate.csv \
+  "https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp?csv.x=yes&Datefrom=01/Jan/1975&Dateto=now&SeriesCodes=IUMABEDR&CSVF=TN&UsingCodes=Y&VPD=Y&VFD=N"

@@ -27,7 +27,7 @@ The main samples start in 1955. There are three sample windows: the full sample,
    - The test then checks what happens over the next 8 quarters.
 5. **Sustained acceleration spells.** These are windows where inflation and wage growth both rise in at least 5 of 8 consecutive quarters.
 
-Reproduce: `./download_data.sh && python build_data.py && python analysis.py && python union_test.py` (needs pandas, statsmodels, matplotlib, openpyxl).
+Reproduce: `./download_data.sh && python build_data.py && python analysis.py && python union_test.py && python policy_test.py` (needs pandas, statsmodels, matplotlib, openpyxl).
 
 ## Results
 
@@ -133,6 +133,50 @@ Strict "both accelerating" spells:
 **Reading:** strong unions tighten the loop but are neither necessary nor sufficient. A spiral also needs inflation expectations to come loose and a central bank that accommodates.
 
 ![Union density](figures/6_union_density.png)
+
+### 7. Interest rates, controls and expectations
+
+`policy_test.py`. Data:
+- **Policy rates:** FRED `FEDFUNDS`; Bank of England Bank Rate (`BOERUKM` to 1974, IADB `IUMABEDR` after).
+- **Expectations:** Michigan 1-year (`MICH`), Cleveland Fed 10-year (`EXPINF10YR`), and the BoE Millennium dataset sheet Q7 (UK, 1965–2016).
+
+**Real policy rates.** In 2021–23 real rates were as negative as in the 1970s, but no spiral followed.
+
+| Average real policy rate | US | UK |
+|---|---|---|
+| 1973–79 | −0.4 (lowest −4.8) | −3.1 (lowest −14.3) |
+| 1980–85 | +4.7 | +4.0 |
+| 2021–23 | −3.3 (lowest −7.9) | −4.2 (lowest −8.4) |
+
+**Fed policy rule.** This is the long-run response of the funds rate to 1pp of inflation.
+
+| Period | Response |
+|---|---|
+| Before Volcker | 0.81 (SE 0.13), which breaks the Taylor principle |
+| 1979Q3–2007 | 1.43 (SE 0.33) |
+| 2008–26 | 0.84 (SE 0.58) |
+
+The same regression is unstable for the UK, because Bank Rate targeted money growth, sterling or the ERM parity before 1992.
+
+**Horse race.** I added the lagged real rate and union density to the pooled pass-through regressions. Neither factor clearly wins. Wage pass-through is slightly *higher* after high real rates (+0.15 per standard deviation, p = 0.07): rates respond to a loop that is already running, so the level of rates is a poor measure of credibility.
+
+**Wage-price controls.** Wage growth was higher in the year after than during in 5 of 6 policies. The exception is Carter's voluntary guidelines.
+
+| Policy | Wage growth during → year after |
+|---|---|
+| Nixon controls 1971–74 | 6.9% → 10.5% |
+| Heath Stages I–III 1972–74 (threshold indexation) | 14.4% → 28.2% |
+| Social Contract 1975–79 | Cut wage growth from 28% to under 9%, then rebounded above 20% after the Winter of Discontent |
+
+**Expectations.**
+- **US anchoring.** The sensitivity of US 10-year expectations to actual inflation was 0.43 in 1982–99, 0.17 in 2000–19 and 0.05 in 2020–26. In 2021–23, 10-year expectations peaked at 2.5%.
+- **Pay follows expectations.** UK wage growth tracks forecasters' 1-year expectations in both eras (0.77 before 1983, 0.98 after). US wage growth tracked them to 1990 (0.62), but not significantly after.
+- **Reading:** what changed is that expectations stopped following actual inflation.
+
+**Conclusion.**
+- Controls postpone the loop rather than break it.
+- The level of interest rates is not a sufficient guide.
+- Credibility and anchored long-term expectations are what cut the loop after 1980, and what held in 2021–23.
 
 ### What would bring it back
 

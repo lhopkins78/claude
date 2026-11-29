@@ -1,0 +1,7 @@
+equation,spec,real_z_effect_per_1sd,real_z_p,dens_z_effect_per_1sd,dens_z_p
+wages <- prices,real_z,0.148,0.074,,
+wages <- prices,dens_z,,,0.131,0.183
+wages <- prices,real_z + dens_z,0.142,0.093,0.159,0.109
+prices <- wages,real_z,0.032,0.501,,
+prices <- wages,dens_z,,,0.205,0.036
+prices <- wages,real_z + dens_z,0.028,0.577,0.093,0.391

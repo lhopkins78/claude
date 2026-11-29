@@ -1,0 +1,8 @@
+country,era,smoothing_rho,long_run_inflation_response,se,p_phi_gt_1,n
+US,1955-1979Q2 (pre-Volcker),0.701,0.807,0.128,0.935,97
+US,1979Q3-2007 (Volcker-Greenspan),0.871,1.431,0.33,0.096,113
+US,2008-2026 (incl. zero lower bound),0.913,0.837,0.575,0.611,74
+UK,1955-1979 (pre-MTFS),0.956,-0.652,1.414,0.879,99
+UK,"1980-1992Q3 (MTFS, ERM)",0.638,0.192,0.131,1.0,50
+UK,1992Q4-2007 (inflation targeting),0.907,0.644,1.034,0.635,60
+UK,2008-2026 (incl. effective lower bound),0.903,0.997,0.473,0.503,74

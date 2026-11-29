@@ -1,0 +1,7 @@
+country,policy,period,wage_before,wage_during,wage_end,wage_after_4q,wage_peak_8q_after,infl_before,infl_during,infl_end,infl_after_4q,infl_peak_8q_after,real_rate_during
+US,Kennedy-Johnson wage-price guideposts (voluntary),1962Q1-1966Q4,3.306,3.916,6.25,5.817,8.158,1.072,1.664,3.57,2.784,4.626,2.05
+US,"Nixon controls: freeze, Phases I-IV",1971Q3-1974Q1,6.458,6.899,7.616,10.466,11.762,5.103,5.072,9.915,11.296,12.046,1.491
+US,Carter pay and price guidelines (voluntary),1978Q4-1980Q4,8.246,10.043,11.127,9.594,10.815,7.03,11.994,12.538,10.393,11.261,-0.018
+UK,"Wilson prices and incomes policy: freeze, then ceilings",1966Q3-1969Q4,7.785,6.388,8.437,12.651,14.527,3.999,3.861,5.341,6.508,10.428,3.294
+UK,Heath Stages I-III (Stage III with threshold indexation),1972Q4-1974Q2,11.163,14.414,15.517,28.167,34.399,7.508,10.608,15.678,18.888,25.045,-0.203
+UK,"Social Contract: £6 limit, then 4.5%, 10%, 5% norms",1975Q3-1979Q1,28.167,15.02,13.71,18.851,22.758,18.888,13.997,8.102,13.235,18.26,-3.814
