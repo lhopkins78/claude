@@ -27,7 +27,7 @@ The main samples start in 1955. There are three sample windows: the full sample,
    - The test then checks what happens over the next 8 quarters.
 5. **Sustained acceleration spells.** These are windows where inflation and wage growth both rise in at least 5 of 8 consecutive quarters.
 
-Reproduce: `./download_data.sh && python build_data.py && python analysis.py` (needs pandas, statsmodels, matplotlib, openpyxl).
+Reproduce: `./download_data.sh && python build_data.py && python analysis.py && python union_test.py` (needs pandas, statsmodels, matplotlib, openpyxl).
 
 ## Results
 
@@ -107,6 +107,50 @@ Strict "both accelerating" spells:
 - **Then wages caught up.** UK wage growth peaked at 8.3% in 2023Q2, after inflation had already started falling.
 - **The 2022Q4 UK episode is the clearest counter-example** to the spiral story. Inflation fell from 10.8% to 2.5% within 8 quarters even as real wages recovered by 3.6pp.
 - **One thing to watch:** the UK's rolling price-from-wages coefficient has risen back to about 0.55. Wage costs are feeding into prices, especially services, more than in the 2010s. Wages are not responding strongly to past inflation (0.29), though, so the loop gain stays low at 0.16.
+
+### 6. Union density: an amplifier, not the switch
+
+`union_test.py` adds OECD/AIAS ICTWSS union density (% of employees, annual from 1960). It lets the indexation coefficients vary with density *and* with the inflation regime, so density isn't credited with what the regime did.
+
+| Effect of +10pp density (p-value) | Wages ← prices | Prices ← wages |
+|---|---|---|
+| US, no regime control | +0.46 (<0.001) | +0.57 (0.001) |
+| UK, no regime control | −0.01 (0.95) | +0.12 (0.15) |
+| Pooled, no regime control | +0.11 (0.18) | +0.17 (0.04) |
+| US, pre-1983 dummy | +0.56 (0.009) | −0.67 (0.09) |
+| UK, pre-1983 dummy | −0.35 (0.09) | −0.03 (0.83) |
+| Pooled, pre-1983 dummy | −0.28 (0.11) | −0.09 (0.45) |
+| US, trend inflation | +0.47 (<0.001) | +0.42 (0.03) |
+| UK, trend inflation | +0.53 (0.06) | +0.27 (0.05) |
+| Pooled, trend inflation | +0.45 (0.003) | +0.24 (0.03) |
+
+- **US:** density matters in every specification. But US density has fallen almost linearly since 1960, so it is close to a time trend.
+- **UK and pooled:** with a pre-1983 regime dummy, density adds nothing and the regime carries the effect (pooled: +0.94 on wage pass-through, p = 0.004). With trend inflation as the regime measure, density comes back.
+- **Timing cuts both ways:**
+  - The US spiral of 1966–82 ran while density was falling toward 23%.
+  - In the UK, the loop stayed fairly strong in 1983–97 (ADL gain 0.80, standard error 0.24), when density was still around 40%. It collapsed in 1998–2019, as density fell to 27% and the Bank of England became independent.
+
+**Reading:** strong unions tighten the loop but are neither necessary nor sufficient. A spiral also needs inflation expectations to come loose and a central bank that accommodates.
+
+![Union density](figures/6_union_density.png)
+
+### What would bring it back
+
+A spiral needs both pass-through rates near 1 at once. Wages currently respond only weakly to past inflation, so that is the half to watch. The risks are:
+
+1. Inflation expectations coming unanchored, through political pressure on the central bank or deficits it is expected to finance.
+2. Indexation through other channels:
+   - UK: the National Living Wage is set relative to median earnings, benefits rise with CPI, and pensions rise under the triple lock.
+   - US: Social Security cost-of-living adjustments.
+   - Both: informal cost-of-living pay rises.
+3. Tight labour markets, where workers gain bargaining power by switching jobs (as in the US in 2021–22).
+4. A central bank that accommodates a supply shock.
+5. Firms with pricing power. The UK price-from-wages coefficient is already back to about 0.55.
+
+**Indicators to watch:**
+- The rolling wages-from-prices coefficient climbing toward 1.
+- Medium-term inflation expectations: 5-year, 5-year-forward breakevens and firm surveys.
+- Pay settlements that cite past inflation.
 
 ## Interpretation and caveats
 

@@ -11,3 +11,5 @@ ons="https://www.ons.gov.uk/generator?format=csv&uri="
 curl -sfL -o d7bt.csv "${ons}/economy/inflationandpriceindices/timeseries/d7bt/mm23"
 curl -sfL -o kab9.csv "${ons}/employmentandlabourmarket/peopleinwork/earningsandworkinghours/timeseries/kab9/emp"
 curl -sfL -o mgsx.csv "${ons}/employmentandlabourmarket/peoplenotinwork/unemployment/timeseries/mgsx/lms"
+curl -sf -o oecd_tud.csv -H "Accept: application/vnd.sdmx.data+csv; charset=utf-8" \
+  "https://sdmx.oecd.org/public/rest/data/OECD.ELS.SAE,DSD_TUD_CBC@DF_TUD,/USA+GBR.......?startPeriod=1950"

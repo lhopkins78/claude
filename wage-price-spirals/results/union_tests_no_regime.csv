@@ -1,0 +1,7 @@
+sample,regime_control,equation,effect_of_+10pp_density,se_+10pp,p_density
+US,none,wages <- prices,0.464,0.1057,0.0
+US,none,prices <- wages,0.5704,0.1693,0.0008
+UK,none,wages <- prices,-0.0053,0.0924,0.9543
+UK,none,prices <- wages,0.1189,0.0821,0.1476
+Pooled,none,wages <- prices,0.1093,0.0821,0.1831
+Pooled,none,prices <- wages,0.1705,0.0815,0.0363
