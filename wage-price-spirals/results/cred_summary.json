@@ -1,0 +1,48 @@
+{
+ "mean_abs_gap_years": {
+  "narrative_credibility": 6.3076923076923075,
+  "disinflation_start": 6.6923076923076925,
+  "inflation_targeting": 18.770833333333332,
+  "inflation_targeting_n": 12
+ },
+ "best_common_date": {
+  "year": 1978.0,
+  "mean_abs_gap": 7.346153846153846
+ },
+ "permutation_p_narrative": 0.0402,
+ "permutation_p_disinflation": 0.1378,
+ "share_breaks_before_it": 0.9166666666666666,
+ "share_breaks_within_3y_of_credibility": 0.3076923076923077,
+ "median_signed_gap_cred": -0.5,
+ "gain_before_after_break_median": [
+  0.45281044136271376,
+  0.08108879294154303
+ ],
+ "share_gain_falls_at_break": 1.0,
+ "robustness": {
+  "all": {
+   "n": 13,
+   "mean_abs_gap": 6.3076923076923075,
+   "p": 0.04105,
+   "median_signed_gap": -0.5
+  },
+  "without Sweden and Finland": {
+   "n": 11,
+   "mean_abs_gap": 6.181818181818182,
+   "p": 0.09835,
+   "median_signed_gap": -0.5
+  },
+  "clear breaks (sup-F >= 30)": {
+   "n": 10,
+   "mean_abs_gap": 6.65,
+   "p": 0.0594,
+   "median_signed_gap": 1.125
+  },
+  "material loop before break (gain >= 0.25)": {
+   "n": 8,
+   "mean_abs_gap": 5.25,
+   "p": 0.4032,
+   "median_signed_gap": -5.25
+  }
+ }
+}

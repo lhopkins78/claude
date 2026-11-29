@@ -1,0 +1,14 @@
+country,break,supF,gain_before_break,gain_after_break,credibility_event,credibility_date,gap_cred,disinflation_start,disinflation_size,gap_dis,it_date,gap_it
+BEL,1975-07-01,44.408,1.544,0.368,Devaluation and stabilisation plan,1982-01-01,-6.5,1975-04-01,7.887,0.25,1999-01-01,-23.5
+CAN,1978-01-01,54.77,0.797,0.661,Crow’s price-stability commitment,1988-01-01,-10.0,1981-07-01,7.683,-3.5,1991-01-01,-13.0
+DEU,1974-07-01,16.392,0.069,0.054,Bundesbank monetary targeting,1975-01-01,-0.5,1981-01-01,5.729,-6.5,1999-01-01,-24.5
+DNK,1997-01-01,57.872,0.237,-0.03,Fixed exchange-rate policy,1982-10-01,14.25,1980-10-01,8.919,16.25,,
+FIN,1984-04-01,23.646,0.175,0.014,Float and inflation target,1992-07-01,-8.25,1975-01-01,10.829,9.25,1993-01-01,-8.75
+FRA,1974-01-01,37.77,0.465,0.398,Tournant de la rigueur / franc fort,1983-01-01,-9.0,1981-04-01,10.785,-7.25,1999-01-01,-25.0
+GBR,1976-01-01,46.333,1.618,0.477,Medium-Term Financial Strategy,1980-01-01,-4.0,1975-04-01,15.798,0.75,1992-10-01,-16.75
+ITA,1974-10-01,23.289,0.453,0.438,Bank of Italy ‘divorce’ from Treasury,1981-07-01,-6.75,1980-10-01,14.476,-6.0,1999-01-01,-24.25
+JPN,1975-04-01,97.246,0.691,0.143,Bank of Japan money-supply focus,1975-07-01,-0.25,1974-04-01,15.73,1.0,2013-01-01,-37.75
+NLD,1986-01-01,56.564,0.274,0.035,Guilder tied to the D-mark,1983-01-01,3.0,1975-04-01,7.329,10.75,1999-01-01,-13.0
+NOR,1997-07-01,46.502,0.01,-0.028,Fixed-rate policy after devaluation,1986-04-01,11.25,1981-07-01,9.241,16.0,2001-01-01,-3.5
+SWE,1998-07-01,33.326,0.007,-0.024,Float and inflation target,1992-10-01,5.75,1990-10-01,9.388,7.75,1993-01-01,5.5
+USA,1982-04-01,124.355,0.603,0.081,Volcker’s new operating procedures,1979-10-01,2.5,1980-07-01,9.618,1.75,2012-01-01,-29.75

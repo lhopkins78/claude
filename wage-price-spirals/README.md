@@ -10,7 +10,7 @@
   - The UK loop is mainly a tight-labour-market phenomenon: 0.90 when unemployment is below trend, 0.04 when above.
 - **2021–23.** The loop stayed weak.
 - **Today.** UK services can't be ruled out (gain 0.69), but that test has low power. Firm surveys are monitoring evidence, not tests.
-- **Explanation.** Central bank credibility fits the record best. Formal inflation targets made no robust difference: the loop had mostly faded before adoption (section 11).
+- **Explanation.** Formal inflation targets made no robust difference: the loop had mostly faded before adoption (section 11). Earlier credibility events explain the loop's end clearly in the US and Japan. In much of Europe and in the UK the loop weakened in 1974–78, before their policy turns (section 12). Credibility is part of the story, not all of it.
 
 ## Data
 
@@ -37,7 +37,7 @@ The main samples start in 1955. There are three sample windows: the full sample,
    - The test then checks what happens over the next 8 quarters.
 5. **Sustained acceleration spells.** These are windows where inflation and wage growth both rise in at least 5 of 8 consecutive quarters.
 
-Reproduce: `./download_data.sh && python build_data.py && python analysis.py && python union_test.py && python policy_test.py && python panel_test.py && python tvp_sector_test.py && python firm_expectations.py && python revisions.py && python it_test.py` (needs pandas, statsmodels, matplotlib, openpyxl).
+Reproduce: `./download_data.sh && python build_data.py && python analysis.py && python union_test.py && python policy_test.py && python panel_test.py && python tvp_sector_test.py && python firm_expectations.py && python revisions.py && python it_test.py && python credibility_test.py` (needs pandas, statsmodels, matplotlib, openpyxl).
 
 ## Results
 
@@ -347,6 +347,32 @@ US firms' 5-year CPI expectations peaked at 5.4% (Oct 2022) and are 3.3% now, we
 - **Event study:** flat around adoption; slightly negative only 8–10 years later.
 
 **Reading.** The loop had largely faded before formal targets in most countries, so adoption made no robust difference to the loop gain. The credibility that mattered was earned earlier (early-1980s disinflations, Bundesbank, ERM), and targets locked it in. The consistent change after adoption is lower pass-through of wage costs into prices (cf. Taylor 2000).
+
+### 12. Did earlier credibility gains break the loop? (`credibility_test.py`)
+
+**Design.** For each of 13 countries, a sup-F search over 1962–2007 dates the quarter when the loop weakened most sharply: both pass-through coefficients change, restricted to falls in the loop gain. Each break is compared with that country's narrative credibility event, which was dated before the breaks were estimated (Volcker 1979, MTFS 1980, Bundesbank targeting 1975, franc fort 1983, Bank of Italy divorce 1981, guilder–D-mark 1983, Crow 1988, and so on).
+
+**Results.**
+
+| Gap between break and… | Mean (years) | Random-shuffle p |
+|---|---|---|
+| Own credibility event | 6.3 | 0.04 |
+| Data-dated disinflation start | 6.7 | 0.14 |
+| Best common date (1978) | 7.3 | – |
+| Inflation-target date | 18.8 | – (breaks precede targets in 11/12) |
+
+**Robustness.**
+
+| Sample | Random-shuffle p |
+|---|---|
+| Sweden and Finland dropped | 0.10 |
+| Clear breaks only | 0.06 |
+| Countries with a material loop | 0.40 (breaks about 5 years *before* events) |
+
+**Reading.**
+- **Clear credibility cases:** the US (break 1982; gain 0.60 → 0.08) and Japan (1975; 0.69 → 0.14).
+- **Earlier breaks:** the UK, Belgium, France, Italy and Canada broke in 1974–78, before their policy turns. These breaks follow the first oil shock and the incomes policies and social pacts that responded to it.
+- **Conclusion:** credibility explains part of the loop's end, not all of it.
 
 ## How this fits the literature
 
