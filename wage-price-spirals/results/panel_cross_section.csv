@@ -1,0 +1,4 @@
+regressor,slope_per_10pp,se_per_10pp,p,corr,n
+avg_density,0.0276,0.0189,0.1439,0.4446,13
+avg_coverage,0.0242,0.0098,0.0134,0.5146,13
+change in density (era 2 minus era 1) -> change in gain,0.0821,0.0984,0.4043,0.1859,13

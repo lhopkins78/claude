@@ -1,0 +1,9 @@
+equation,spec,n,pre83_effect,pre83_p,dens_c_effect,dens_c_p,cov_c_effect,cov_c_p
+wages <- prices,era only,2815,-0.072,0.4594,,,,
+wages <- prices,density only,2815,,,-0.1724,0.0075,,
+wages <- prices,era + density,2815,0.0484,0.5486,-0.1483,0.0146,,
+wages <- prices,era + density + coverage,2777,0.0622,0.4292,-0.1802,0.0003,0.0183,0.8215
+prices <- wages,era only,2815,0.0271,0.7646,,,,
+prices <- wages,density only,2815,,,0.1322,0.015,,
+prices <- wages,era + density,2815,-0.0016,0.9859,0.1461,0.0145,,
+prices <- wages,era + density + coverage,2777,0.0024,0.9773,0.1129,0.0249,0.133,0.0338

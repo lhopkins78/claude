@@ -27,7 +27,7 @@ The main samples start in 1955. There are three sample windows: the full sample,
    - The test then checks what happens over the next 8 quarters.
 5. **Sustained acceleration spells.** These are windows where inflation and wage growth both rise in at least 5 of 8 consecutive quarters.
 
-Reproduce: `./download_data.sh && python build_data.py && python analysis.py && python union_test.py && python policy_test.py` (needs pandas, statsmodels, matplotlib, openpyxl).
+Reproduce: `./download_data.sh && python build_data.py && python analysis.py && python union_test.py && python policy_test.py && python panel_test.py && python tvp_sector_test.py` (needs pandas, statsmodels, matplotlib, openpyxl).
 
 ## Results
 
@@ -195,6 +195,55 @@ A spiral needs both pass-through rates near 1 at once. Wages currently respond o
 - The rolling wages-from-prices coefficient climbing toward 1.
 - Medium-term inflation expectations: 5-year, 5-year-forward breakevens and firm surveys.
 - Pay settlements that cite past inflation.
+
+### 8. Strengthening the evidence
+
+**13-country panel** (`panel_test.py`). The panel uses OECD manufacturing hourly earnings, CPI and Economic Outlook unemployment, plus ICTWSS union density and bargaining coverage. Each country gets the same ADL loop-gain test as the main analysis.
+
+| Loop gain | 1960–1982 | 1983–2019 |
+|---|---|---|
+| United States | 1.26 (p≥1 0.66) | 0.24 |
+| Canada | 1.14 (0.62) | 0.25 |
+| Belgium | 0.79 (0.12) | 0.26 |
+| France | 0.66 (0.01) | 0.31 |
+| Germany | 0.60 (0.10) | 0.09 |
+| United Kingdom | 0.60 (0.01) | 0.20 |
+| Finland | 0.54 | 0.16 |
+| Japan | 0.46 | 0.05 |
+| Italy | 0.40 | 0.42 |
+| Denmark* | 0.26 | 0.57 |
+| Norway* | 0.12 | 0.36 |
+| Netherlands* | 0.06 | 0.31 |
+| Sweden* | −0.34 | 0.39 |
+
+\* Pre-1983 sample starts in 1970–72.
+
+- **Spiral-strength loops were rare even before 1983:** the threshold can't be rejected only in the US and Canada, and marginally in Belgium and Germany.
+- **After 1983 the spiral is rejected everywhere** (p ≤ 0.013).
+- **The UK verdict depends on the wage measure:** 0.60 with manufacturing earnings, 0.80 with whole-economy AWE.
+- **Rolling 15-year median gain across the panel:** 0.65 in windows ending 1975, about 0 from 2005 to 2020, and 0.16 in the latest window.
+- **Institutions across countries after 1983:** the gain is higher where bargaining coverage is broader (+0.024 per 10pp, p = 0.013). Density is not significant (p = 0.14), and changes in density don't predict changes in the gain (p = 0.40).
+- **Institutions within countries** (pooled, country-specific slopes, clustered SEs): density *lowers* wage indexation (−0.15 per 10pp, p = 0.015) but *raises* price pass-through (+0.15, p = 0.015). Coverage raises price pass-through (+0.13, p = 0.03). This is consistent with Calmfors–Driffill: encompassing unions restrain catch-up, and broad bargaining spreads wage costs into prices.
+
+**Time-varying coefficients** (`tvp_sector_test.py`). These are Kalman-smoothed random-walk coefficients with a calibrated drift; MLE piles up at zero drift.
+
+| | US | UK |
+|---|---|---|
+| Peak | 1974–80 (≈0.47) | 1974 (0.62) |
+| Decline | Near zero by 1995 | Stays ≈0.3 to 1990, near zero by 2000 |
+| Since 2021 | No rise | Back to about 0.15–0.17, driven by prices ← wages (about 0.5–0.6) |
+
+Halving or doubling the drift leaves the peak in 1974–75 and doesn't change the timing.
+
+**Services vs goods.** The loop is now concentrated in services.
+
+| Loop gain | Services | Goods |
+|---|---|---|
+| US 1957–82 | 0.91 | 0.89 |
+| US 1983–2019 | 0.34 | 0.04 |
+| UK 1989–2026 | 0.69 (p≥1 = 0.12, not rejected) | 0.19 |
+
+UK services: prices ← wages 0.96, wages ← prices 0.72.
 
 ## How this fits the literature
 
