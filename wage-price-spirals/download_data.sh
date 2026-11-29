@@ -34,3 +34,8 @@ curl -sf -o oecd_eo_unr.csv -H "$H" "$B/OECD.ECO.MAD,DSD_EO@DF_EO,/$C.UNR.A?star
 curl -sfL -A "Mozilla/5.0" -o dmp_monthly.xlsx "https://www.bankofengland.co.uk/-/media/boe/files/decision-maker-panel-survey/2026/monthly-dmp-data-october-2026.xlsx"
 curl -sfL -A "Mozilla/5.0" -o bie.xlsx "https://www.atlantafed.org/-/media/Project/Atlanta/FRBA/Documents/research-and-data/data/business-inflation-expectations/bie-data.xlsx"
 curl -sfL -A "Mozilla/5.0" -o sofie.xlsx "https://www.clevelandfed.org/-/media/files/webcharts/survey_of_firms/sofie_statistics.xlsx"
+for s in PCEPI CUSR0000SA0L2 AHETPI WTISPLC A021RD3Q086SBEA NROU DEXUSUK; do
+  curl -sf -o "$s.csv" "https://fred.stlouisfed.org/graph/fredgraph.csv?id=$s"
+done
+curl -sfL -o ons_chmk.csv "${ons}/economy/inflationandpriceindices/timeseries/chmk/mm23"
+curl -sf -o oecd_eo_annual.csv -H "$H" "$B/OECD.ECO.MAD,DSD_EO@DF_EO,/BEL+CAN+DEU+DNK+FIN+FRA+GBR+ITA+JPN+NLD+NOR+SWE+USA.WAGE+EE+UNR+PMGS+PCP.A?startPeriod=1955"

@@ -1,14 +1,16 @@
 # Do wage-price spirals exist? Evidence from the US and UK, 1950s–2026
 
-**Short answer:** wage-price spirals are a conditional, mostly historical phenomenon.
+**Short answer (revised after a simulated referee review, see `referee_report.md` and section 10 below):**
 
-- **When the loop was strong.** Wages and prices fed each other most strongly from the late 1960s to the early 1980s, when inflation was unanchored, pay was indexed and real interest rates were negative.
-- **Where it reached spiral strength.** Even then, a self-sustaining loop (loop gain ≥ 1) is clear only in the US and Canada; the UK came close, depending on the wage measure.
-- **When it broke.** Across 13 OECD economies the loop then weakened: in the US in the early 1980s, in the UK not until the 1990s. A spiral is rejected everywhere for 1983–2019.
-- **What broke it.** Credibility and anchored long-term expectations, not the level of interest rates, wage-price controls or weaker unions.
-- **2021–23.** The loop stayed weak. Firms' own plans show why: they pass pay rises fully into prices, but their pay barely responds to inflation.
-- **What remains.** The remaining loop sits in services, especially UK services, where a spiral can't be ruled out.
-- **The anchor.** Firms' long-term inflation expectations sit above target (UK 2.7%, US 3.3%), so the anchor is looser than market measures suggest.
+- **1965–1981.** Wages and prices fed each other most strongly then. But how strong the loop was is not pinned down: once uncertainty is measured jointly, the US 1955–82 loop gain has a 90% interval of 0.09–3.15. Controlling for oil prices, import prices and policy episodes removes about 40% (US) and two-thirds (UK) of the 1970s loop.
+- **US since 1983.** Firmly no spiral: the gain is 0.12 (−0.07 to 0.30), and all 54 specifications reject a gain of 1.
+- **UK since 1983.**
+  - The loop persisted until the early 1990s (1983–92: bias-corrected gain 0.86, interval 0.47–1.39).
+  - After 1993 it can't be measured precisely because inflation barely moved (McLeay–Tenreyro).
+  - The UK loop is mainly a tight-labour-market phenomenon: 0.90 when unemployment is below trend, 0.04 when above.
+- **2021–23.** The loop stayed weak.
+- **Today.** UK services can't be ruled out (gain 0.69), but that test has low power. Firm surveys are monitoring evidence, not tests.
+- **Explanation.** Central bank credibility fits the record best, but it is not yet tested directly.
 
 ## Data
 
@@ -35,7 +37,7 @@ The main samples start in 1955. There are three sample windows: the full sample,
    - The test then checks what happens over the next 8 quarters.
 5. **Sustained acceleration spells.** These are windows where inflation and wage growth both rise in at least 5 of 8 consecutive quarters.
 
-Reproduce: `./download_data.sh && python build_data.py && python analysis.py && python union_test.py && python policy_test.py && python panel_test.py && python tvp_sector_test.py && python firm_expectations.py` (needs pandas, statsmodels, matplotlib, openpyxl).
+Reproduce: `./download_data.sh && python build_data.py && python analysis.py && python union_test.py && python policy_test.py && python panel_test.py && python tvp_sector_test.py && python firm_expectations.py && python revisions.py` (needs pandas, statsmodels, matplotlib, openpyxl).
 
 ## Results
 
@@ -293,6 +295,36 @@ The asymmetry matches the macro estimates: pass-through into prices is full, and
 US firms' 5-year CPI expectations peaked at 5.4% (Oct 2022) and are 3.3% now, well above market measures.
 
 **2026 energy shock.** UK firms' expected price growth rose from 3.5% to 4.1% in 2026Q2 and is 4.0% now. Expected pay growth fell to 3.3%, and 3-year CPI expectations stayed at 2.7–2.9%. So far this is a price shock without a pay response.
+
+### 10. Referee revisions 2, 3, 7 and 8 (`revisions.py`)
+
+- **Joint inference.** A bias-corrected VAR bootstrap-after-bootstrap (Kilian 1998) gives 90% intervals for the gain:
+
+  | Sample | Gain | Bias-corrected | 90% interval | Share of draws ≥ 1 |
+  |---|---|---|---|---|
+  | US 1955–82 | 1.12 | 1.77 | 0.09–3.15 | 0.88 |
+  | US 1983–2019 | 0.12 | 0.17 | −0.07–0.30 | 0 |
+  | US 1993–2019 | 0.01 | — | −0.13–0.09 | — |
+  | UK 1955–82 | 0.80 | — | 0.55–1.26 | — |
+  | UK 1983–92 | 0.54 | 0.86 | 0.47–1.39 | — |
+  | UK 1993–2019 | −0.31 | — | −1.11–1.51 | — |
+  | UK 1983–2019 | 0.34 | 0.77 | −0.26–2.28 | — |
+
+  The UK 1955–82 VAR is explosive, so no bias correction is applied there. The earlier UK post-1983 "rejected" verdict doesn't survive.
+- **Specification curve** (168 estimates: wage measure × price measure × lags 2/4/6 × controls).
+  - The price measure barely matters (US CPI, PCE and CPI ex shelter give similar results).
+  - The wage measure does (US 1970s median 0.36–0.91).
+  - Controls cut the 1970s medians from 0.97 to 0.59 (US) and from 0.69 to 0.23 (UK).
+  - In US 1983–2019, 0% of specification intervals include 1.
+- **State dependence.**
+  - UK: 0.90 in tight markets vs 0.04 in slack (difference interval 0.44–1.97).
+  - US: no such pattern.
+- **Economy-wide annual panel.** No country reaches 1 in either era, and the median falls only from 0.54 to 0.42. The steep fall in the manufacturing panel partly reflects manufacturing.
+- **Softened claims.**
+  - Credibility is described as "fits best, untested".
+  - UK services is a failure to reject, with power ≈ 1/3.
+  - The firm-survey results are descriptive.
+  - The union results are reconciled, with the price-side finding the most consistent.
 
 ## How this fits the literature
 
