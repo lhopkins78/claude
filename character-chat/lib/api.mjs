@@ -160,6 +160,7 @@ async function wiroPhoto(wiro, prompt) {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-api-key": wiro.key, "x-nonce": nonce, "x-signature": signature },
     body: JSON.stringify({ prompt, resolution: "2k", ratio: "9:16", promptExtend: "false", seed: String(Math.floor(Math.random() * 2147483647)) }),
+    signal: AbortSignal.timeout(40_000), // leave time for the fallback within Netlify's 60s limit
   });
   const j = await r.json().catch(() => ({}));
   const task = j.tasklist?.[0];
@@ -372,9 +373,15 @@ export async function handleApi(req, { key, store, wiro }) {
       const scene = str(body.scene, 1000).trim();
       if (!scene) throw new HttpError(400, "scene is required");
       const size = body.inPerson ? { width: 768, height: 1344, inPerson: true } : body.square ? { width: 768, height: 768 } : undefined;
-      const url = body.inPerson && wiro?.key && wiro?.secret
-        ? await wiroPhoto(wiro, photoPrompt(c, scene, true))
-        : await makePhoto(auth, c, scene, size);
+      let url;
+      if (body.inPerson && wiro?.key && wiro?.secret) {
+        // Wiro first; if it fails (e.g. credit ran out), fall back to Pollinations.
+        url = await wiroPhoto(wiro, photoPrompt(c, scene, true)).catch((e) => {
+          console.error("Wiro failed, using Pollinations:", e.message);
+          return null;
+        });
+      }
+      url ||= await makePhoto(auth, c, scene, size);
       // Keep chat and in-person photos in the character's gallery (not avatars).
       if (!body.square && validId(str(c.id, 64))) {
         const g = (await store.get(`gallery/${c.id}`)) || { items: [], hidden: [] };
