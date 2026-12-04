@@ -131,11 +131,22 @@ function historyMessages(messages) {
 }
 
 // ---------- photos ----------
-const IN_PERSON_STYLE = "Realistic photo taken from eye level as if standing a few metres in front of them, full-length shot showing the whole person from head to toe, natural lighting";
+const IN_PERSON_STYLE = "Full-length photo taken from eye level as if standing a few metres in front of them, showing the whole person from head to toe";
+const DEFAULT_STYLE = "Candid photo, authentic and unposed";
+
+// Appended to every photo prompt: pushes Z-Image away from the smooth, "plastic"
+// AI look towards real skin and real film.
+const REALISM_LIGHT = "Soft, directional natural light from the side falls across the face, highlighting natural skin texture, fine lines around the eyes, visible pores and subtle blemishes.";
+const REALISM_FILM = "Shot on 35mm film, 85mm lens at f/2.0, shallow depth of field, natural film grain, unretouched, raw candid photography, authentic expression, subtle catchlights in the eyes.";
+// In person the whole body must fit, so a wider lens and no close-up face detail.
+const REALISM_FULL = "Natural light, real skin texture, unretouched. Shot on 35mm film, 35mm lens at f/2.8, natural film grain, raw candid photography, authentic expression. The entire body is in frame from head to shoes, with space above the head and below the feet.";
+const REALISM_PHONE = "Shot on a smartphone camera, natural sensor noise, unretouched, raw candid photo, authentic expression, subtle catchlights in the eyes.";
 
 function photoPrompt(c, scene, inPerson) {
-  const style = inPerson ? IN_PERSON_STYLE : c.photoStyle?.trim() || "Candid smartphone photo, realistic, natural lighting, authentic and unposed";
-  return [style, `The person: ${c.appearance?.trim() || c.name}.`, `Scene: ${scene}`].join(" ").slice(0, 3500);
+  const style = inPerson ? IN_PERSON_STYLE : c.photoStyle?.trim() || DEFAULT_STYLE;
+  const realism = inPerson ? [REALISM_FULL] : [REALISM_LIGHT, /selfie/i.test(scene) ? REALISM_PHONE : REALISM_FILM];
+  return [`${style}.`, `The person: ${c.appearance?.trim() || c.name}.`, `Scene: ${scene}`, ...realism]
+    .join(" ").replace(/\.\./g, ".").slice(0, 3500);
 }
 
 async function uploadMedia(auth, buf, contentType) {
