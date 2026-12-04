@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 // Character Chat API, written against web-standard Request/Response so the same
 // code runs in a Netlify Function and in the local Node server.
 // `store` provides async get(key), set(key, value), del(key), list(prefix).
@@ -132,7 +133,7 @@ function historyMessages(messages) {
 }
 
 // ---------- photos ----------
-const IN_PERSON_STYLE = "First-person POV photo through the viewer's own eyes, at eye level and close up, about a metre away, the person facing the viewer and looking into the lens as if making eye contact with you, framed from the head down to the thighs, the person filling most of the frame";
+const IN_PERSON_STYLE = "First-person POV photo through the viewer's own eyes, at eye level and close up, about a metre away, the adult person facing the viewer and looking into the lens as if making eye contact with you, framed from the head down to the thighs, the person filling most of the frame";
 const DEFAULT_STYLE = "Candid photo, authentic and unposed";
 
 // Appended to every photo prompt: pushes Z-Image away from the smooth, "plastic"
@@ -148,6 +149,25 @@ function photoPrompt(c, scene, inPerson) {
   const realism = inPerson ? [REALISM_FULL] : [REALISM_LIGHT, /selfie/i.test(scene) ? REALISM_PHONE : REALISM_FILM];
   return [`${style}.`, `The person: ${c.appearance?.trim() || c.name}.`, `Scene: ${scene}`, ...realism]
     .join(" ").replace(/\.\./g, ".").slice(0, 3500);
+}
+
+// In-person backgrounds use Z-Image Pro Uncensored on Wiro when its keys are set.
+const WIRO_MODEL = "https://api.wiro.ai/v1/Run/wiro-partners/z-image-pro-uncensored/sync";
+async function wiroPhoto(wiro, prompt) {
+  const nonce = String(Date.now());
+  const signature = createHmac("sha256", wiro.key).update(wiro.secret + nonce).digest("hex");
+  const r = await fetch(WIRO_MODEL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-api-key": wiro.key, "x-nonce": nonce, "x-signature": signature },
+    body: JSON.stringify({ prompt, resolution: "2k", ratio: "9:16", promptExtend: "false", seed: String(Math.floor(Math.random() * 2147483647)) }),
+  });
+  const j = await r.json().catch(() => ({}));
+  const task = j.tasklist?.[0];
+  const url = task?.outputs?.find((o) => o.contenttype?.startsWith("image/"))?.url;
+  if (!r.ok || !j.result || task?.pexit !== "0" || !url) {
+    throw new HttpError(502, `Wiro image failed: ${j.errors?.map((e) => e.message || e).join("; ") || task?.status || r.status}`);
+  }
+  return url;
 }
 
 async function uploadMedia(auth, buf, contentType) {
@@ -251,7 +271,7 @@ function parseJsonObject(text) {
 }
 
 // ---------- router ----------
-export async function handleApi(req, { key, store }) {
+export async function handleApi(req, { key, store, wiro }) {
   try {
     if (!key || !key.startsWith("sk_")) throw new HttpError(500, "Server is missing POLLINATIONS_KEY");
     const auth = { Authorization: `Bearer ${key}` };
@@ -352,7 +372,9 @@ export async function handleApi(req, { key, store }) {
       const scene = str(body.scene, 1000).trim();
       if (!scene) throw new HttpError(400, "scene is required");
       const size = body.inPerson ? { width: 768, height: 1344, inPerson: true } : body.square ? { width: 768, height: 768 } : undefined;
-      const url = await makePhoto(auth, c, scene, size);
+      const url = body.inPerson && wiro?.key && wiro?.secret
+        ? await wiroPhoto(wiro, photoPrompt(c, scene, true))
+        : await makePhoto(auth, c, scene, size);
       // Keep chat and in-person photos in the character's gallery (not avatars).
       if (!body.square && validId(str(c.id, 64))) {
         const g = (await store.get(`gallery/${c.id}`)) || { items: [], hidden: [] };

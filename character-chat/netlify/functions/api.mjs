@@ -11,6 +11,10 @@ function blobStore() {
   };
 }
 
-export default (req) => handleApi(req, { key: Netlify.env.get("POLLINATIONS_KEY"), store: blobStore() });
+export default (req) => handleApi(req, {
+  key: Netlify.env.get("POLLINATIONS_KEY"),
+  wiro: { key: Netlify.env.get("WIRO_API_KEY"), secret: Netlify.env.get("WIRO_API_SECRET") },
+  store: blobStore(),
+});
 
 export const config = { path: "/api/*" };

@@ -9,7 +9,10 @@ import { fileStore } from "./lib/store-fs.mjs";
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC_DIR = path.join(import.meta.dirname, "public");
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml" };
-const env = { key: process.env.POLLINATIONS_KEY, store: fileStore(path.join(import.meta.dirname, "data")) };
+const env = {
+  key: process.env.POLLINATIONS_KEY,
+  wiro: { key: process.env.WIRO_API_KEY, secret: process.env.WIRO_API_SECRET },
+  store: fileStore(path.join(import.meta.dirname, "data")) };
 
 if (!env.key?.startsWith("sk_")) {
   console.error("POLLINATIONS_KEY must be set to a secret key (sk_...).");
