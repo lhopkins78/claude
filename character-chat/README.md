@@ -5,7 +5,7 @@ language models. Characters can send photos of themselves, generated with Z-Imag
 from their saved appearance plus a scene the model writes from the conversation.
 "Meet up" switches to an in-person view: you talk over a full-length photo of the
 character, and the photo is regenerated from the conversation every two replies.
-In-person photos use Z-Image Pro Uncensored on Wiro when `WIRO_API_KEY` and
+In-person photos use Seedream 5.5 Uncensored on Wiro (profile picture as the face reference) when `WIRO_API_KEY` and
 `WIRO_API_SECRET` are set (local `.env`, Netlify env vars); otherwise Pollinations Z-Image.
 Every 10 messages (and after each meet-up) the character's memory, relationship and
 tendencies are updated from the conversation (`/api/learn`).

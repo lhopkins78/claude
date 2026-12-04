@@ -156,15 +156,22 @@ function photoPrompt(c, scene, inPerson) {
     .join(" ").replace(/\.\./g, ".").slice(0, 3500);
 }
 
-// In-person backgrounds use Z-Image Pro Uncensored on Wiro when its keys are set.
-const WIRO_MODEL = "https://api.wiro.ai/v1/Run/wiro-partners/z-image-pro-uncensored/sync";
-async function wiroPhoto(wiro, prompt) {
+// In-person backgrounds use Seedream 5.5 Uncensored on Wiro when its keys are
+// set, with the character's profile picture as the reference for their face.
+const WIRO_MODEL = "https://api.wiro.ai/v1/Run/bytedance/seedream-5-5-uncensored/sync";
+async function wiroPhoto(wiro, prompt, faceUrl) {
   const nonce = String(Date.now());
   const signature = createHmac("sha256", wiro.key).update(wiro.secret + nonce).digest("hex");
   const r = await fetch(WIRO_MODEL, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-api-key": wiro.key, "x-nonce": nonce, "x-signature": signature },
-    body: JSON.stringify({ prompt, resolution: "2k", ratio: "9:16", promptExtend: "false", seed: String(Math.floor(Math.random() * 2147483647)) }),
+    body: JSON.stringify({
+      prompt: faceUrl
+        ? `Use the person in the reference image: keep their face, hair and features exactly the same, as a brand-new photo, not the reference photo's pose, clothes or background. ${prompt}`
+        : prompt,
+      ...(faceUrl ? { inputImage: faceUrl } : {}),
+      resolution: "1.5k", aspectRatio: "9:16", outputFormat: "jpeg", watermark: "false",
+    }),
     signal: AbortSignal.timeout(40_000), // leave time for the fallback within Netlify's 60s limit
   });
   const j = await r.json().catch(() => ({}));
@@ -382,11 +389,12 @@ export async function handleApi(req, { key, store, wiro }) {
       if (body.inPerson && wiro?.key && wiro?.secret) {
         // Wiro first; if it fails (e.g. credit ran out), fall back to Pollinations.
         const prompt = photoPrompt(c, scene, true);
-        url = await wiroPhoto(wiro, prompt).catch(async (e) => {
+        const face = typeof c.avatar === "string" && c.avatar.startsWith("https://") ? c.avatar : "";
+        url = await wiroPhoto(wiro, prompt, face).catch(async (e) => {
           // Low balances allow only one Wiro task at a time: wait briefly and retry once.
           if (!/concurrent/i.test(e.message)) throw e;
           await new Promise((ok) => setTimeout(ok, 6000));
-          return wiroPhoto(wiro, prompt);
+          return wiroPhoto(wiro, prompt, face);
         }).catch((e) => {
           console.error("Wiro failed, using Pollinations:", e.message);
           return null;
