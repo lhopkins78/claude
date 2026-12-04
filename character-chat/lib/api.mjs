@@ -256,7 +256,7 @@ export async function handleApi(req, { key, store }) {
         return json(200, c);
       }
       if (req.method === "DELETE") {
-        await Promise.all([store.del(`characters/${m[1]}`), store.del(`chats/${m[1]}`), store.del(`backups/${m[1]}`)]);
+        await Promise.all([store.del(`characters/${m[1]}`), store.del(`chats/${m[1]}`), store.del(`backups/${m[1]}`), store.del(`gallery/${m[1]}`)]);
         return json(200, { ok: true });
       }
     }
@@ -314,7 +314,38 @@ export async function handleApi(req, { key, store }) {
       const scene = str(body.scene, 1000).trim();
       if (!scene) throw new HttpError(400, "scene is required");
       const size = body.inPerson ? { width: 768, height: 1344, inPerson: true } : body.square ? { width: 768, height: 768 } : undefined;
-      return json(200, { url: await makePhoto(auth, c, scene, size) });
+      const url = await makePhoto(auth, c, scene, size);
+      // Keep chat and in-person photos in the character's gallery (not avatars).
+      if (!body.square && validId(str(c.id, 64))) {
+        const g = (await store.get(`gallery/${c.id}`)) || { items: [], hidden: [] };
+        g.items.push({ url, scene, inPerson: !!body.inPerson, time: Date.now() });
+        await store.set(`gallery/${c.id}`, g);
+      }
+      return json(200, { url });
+    }
+
+    // A character's photos: everything saved to the gallery, plus any photos
+    // already in the conversation from before the gallery existed.
+    m = pathname.match(/^\/api\/gallery\/([^/]+)$/);
+    if (m) {
+      if (!validId(m[1])) throw new HttpError(400, "Bad id");
+      const g = (await store.get(`gallery/${m[1]}`)) || { items: [], hidden: [] };
+      if (req.method === "POST" && body.remove) {
+        const url = str(body.remove, 500);
+        g.items = g.items.filter((x) => x.url !== url);
+        if (url && !g.hidden.includes(url)) g.hidden.push(url);
+        await store.set(`gallery/${m[1]}`, g);
+        return json(200, { ok: true });
+      }
+      if (req.method === "GET") {
+        const chat = (await store.get(`chats/${m[1]}`)) || {};
+        const seen = new Set(g.hidden), items = [];
+        const add = (x) => { if (x.url && !seen.has(x.url)) { seen.add(x.url); items.push(x); } };
+        g.items.forEach(add);
+        for (const msg of chat.messages || []) if (msg.photo?.url) add({ url: msg.photo.url, scene: msg.photo.scene, inPerson: false, time: msg.time });
+        if (chat.person?.sceneUrl) add({ url: chat.person.sceneUrl, scene: chat.person.scene, inPerson: true, time: chat.updatedAt });
+        return json(200, items.sort((a, b) => b.time - a.time));
+      }
     }
 
     if (req.method === "POST" && pathname === "/api/upload") {

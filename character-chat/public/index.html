@@ -107,6 +107,17 @@
   .avrow .acts { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
   #modelsel { width: auto; max-width: 180px; padding: 6px 8px; font-size: 13px; }
   @media (max-width: 760px) { #modelsel { display: none; } }
+  #gallery .body { padding: 12px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; }
+  .grid button { position: relative; padding: 0; border: 0; background: var(--active); border-radius: 6px; overflow: hidden; aspect-ratio: 3 / 4; }
+  .grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .grid .tag { position: absolute; left: 6px; bottom: 6px; font-size: 11px; color: #fff; background: rgba(0,0,0,.55); padding: 2px 7px; border-radius: 10px; }
+  .filters { display: flex; gap: 6px; margin-bottom: 10px; }
+  .filters button { border: 1px solid var(--line); background: none; border-radius: 16px; padding: 5px 12px; font-size: 13px; }
+  .filters button.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  #viewer { text-align: center; }
+  #viewer img { max-width: 100%; max-height: calc(100dvh - 240px); border-radius: 6px; display: block; margin: 0 auto 8px; }
+  #viewer .cap { color: var(--muted); font-size: 13px; margin: 0 0 6px; text-align: left; }
   #lightbox { width: auto; max-width: 96vw; background: transparent; }
   /* in person */
   .pill { border: 1px solid var(--line); background: var(--panel); color: var(--accent); border-radius: 18px; padding: 6px 12px; font-size: 13px; font-weight: 600; flex: none; white-space: nowrap; }
@@ -162,6 +173,7 @@
       <div class="who" id="who" title="Edit profile"><div class="name" id="chatName"></div><div class="status" id="chatStatus"></div></div>
       <button class="pill" id="meetBtn" title="Meet up in person">🤝 Meet up</button>
       <select id="modelsel" title="Language model for this character"></select>
+      <button class="iconbtn" id="galleryBtn" title="Photo gallery"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M22 16V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2Zm-11-4 2 2.7 3-3.7 4 5H8l3-4ZM2 6v14a2 2 0 0 0 2 2h14v-2H4V6H2Z"/></svg></button>
       <button class="iconbtn" id="menuBtn" title="Menu"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
       <div class="menu" id="menu" hidden>
         <button data-act="edit">Edit profile</button>
@@ -222,6 +234,26 @@
       <label for="s-defaultModel">Default language model</label><select id="s-defaultModel" name="defaultModel"></select>
     </div>
     <footer><button type="button" class="btn ghost" id="cancelSet">Cancel</button><button class="btn">Save</button></footer>
+  </form>
+</dialog>
+
+<dialog id="gallery">
+  <form method="dialog">
+    <header id="galleryTitle">Photos</header>
+    <div class="body">
+      <div id="galleryGrid">
+        <div class="filters"><button type="button" data-f="all" class="on">All</button><button type="button" data-f="chat">📷 Sent in chat</button><button type="button" data-f="person">🤝 In person</button></div>
+        <div class="grid" id="grid"></div>
+      </div>
+      <div id="viewer" hidden><img alt=""><p class="cap" id="viewerCap"></p></div>
+    </div>
+    <footer>
+      <button type="button" class="btn danger" id="viewerDel" hidden>Delete</button>
+      <span class="spacer"></span>
+      <a class="btn ghost" id="viewerOpen" target="_blank" rel="noopener" hidden style="text-decoration:none">Open full size</a>
+      <button type="button" class="btn ghost" id="viewerBack" hidden>Back</button>
+      <button class="btn">Close</button>
+    </footer>
   </form>
 </dialog>
 
@@ -750,6 +782,50 @@ $("settingsForm").addEventListener("submit", async (e) => {
 $("newBtn").addEventListener("click", () => openEditor(null));
 $("welcomeNew").addEventListener("click", () => openEditor(null));
 $("lightbox").addEventListener("click", () => $("lightbox").close());
+
+// ---------- gallery ----------
+const gal = { items: [], filter: "all", open: null };
+async function openGallery() {
+  const c = current();
+  if (!c) return;
+  $("galleryTitle").textContent = `Photos of ${c.name}`;
+  $("grid").replaceChildren(el("div", { class: "emptylist" }, "Loading…"));
+  showGrid();
+  $("gallery").showModal();
+  try { gal.items = await api(`/api/gallery/${c.id}`); } catch (e) { $("grid").replaceChildren(el("div", { class: "emptylist" }, e.message)); return; }
+  renderGrid();
+}
+function renderGrid() {
+  const items = gal.items.filter((x) => gal.filter === "all" || (gal.filter === "person") === !!x.inPerson);
+  for (const b of document.querySelectorAll("#gallery .filters button")) b.classList.toggle("on", b.dataset.f === gal.filter);
+  $("grid").replaceChildren(...(items.length ? items.map((x) => el("button", { type: "button", onclick: () => showPhoto(x) },
+    el("img", { src: x.url, alt: x.scene || "", loading: "lazy" }),
+    el("span", { class: "tag" }, x.inPerson ? "🤝 In person" : "📷 Chat"))) : [el("div", { class: "emptylist" }, "No photos yet.")]));
+}
+function showGrid() {
+  gal.open = null;
+  $("galleryGrid").hidden = false;
+  for (const n of ["viewer", "viewerDel", "viewerOpen", "viewerBack"]) $(n).hidden = true;
+}
+function showPhoto(x) {
+  gal.open = x;
+  $("galleryGrid").hidden = true;
+  for (const n of ["viewer", "viewerDel", "viewerOpen", "viewerBack"]) $(n).hidden = false;
+  $("viewer").querySelector("img").src = x.url;
+  $("viewerOpen").href = x.url;
+  $("viewerCap").textContent = `${x.inPerson ? "🤝 In person" : "📷 Sent in chat"} · ${new Date(x.time).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}${x.scene ? " — " + x.scene : ""}`;
+}
+$("galleryBtn").addEventListener("click", openGallery);
+$("viewerBack").addEventListener("click", showGrid);
+$("viewerDel").addEventListener("click", async () => {
+  const x = gal.open;
+  if (!x || !confirm("Delete this photo from the gallery?")) return;
+  await api(`/api/gallery/${current().id}`, { method: "POST", body: { remove: x.url } }).catch((e) => alert(e.message));
+  gal.items = gal.items.filter((y) => y !== x);
+  showGrid();
+  renderGrid();
+});
+for (const b of document.querySelectorAll("#gallery .filters button")) b.addEventListener("click", () => { gal.filter = b.dataset.f; renderGrid(); });
 
 // ---------- start ----------
 (async () => {
