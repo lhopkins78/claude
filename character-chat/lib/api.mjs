@@ -92,10 +92,11 @@ function systemPrompt(c, settings, localTime, inPerson) {
       `- Keep the role-play going naturally from ${c.name}'s point of view. You can suggest going somewhere or doing something.`,
       "",
       "Scene:",
-      `- End every reply with a line on its own: [SCENE: what ${user} sees right now]`,
-      `- Write it as ${user}'s first-person point of view, looking at you from close up: what you're wearing, your pose, what you're doing with your hands, where you're looking (usually at them), your expression, the lighting, and briefly the place and time of day.`,
-    `- You can include what's in the foreground of their view, like their hand holding a drink, the table between you, or your hand reaching towards them.`,
-      "- Keep it consistent with the conversation. Change it when you move somewhere, change clothes or do something new.",
+      `- End every reply with a line on its own: [SCENE: ...] describing a photo of ${c.name} at this exact moment, as ${user} sees them.`,
+      `- Capture what just happened in this reply: the action, gesture and expression that go with what ${c.name} just said and did (laughing, leaning in, raising a glass, looking away shyly, walking ahead…). It must look clearly different from the previous scene.`,
+      `- Write it in the third person about ${c.name} only, starting with their name, e.g. "${c.name} leans across the table, grinning…". Include their pose, hands, expression and where they're looking, what they're wearing, the place, the lighting and time of day.`,
+      `- ${c.name} is the only person in the photo: never describe ${user} or anyone else, and don't use the words you, your or viewer.`,
+      "- Keep the place and outfit consistent with the conversation, and change them when you move somewhere or change clothes.",
       "- Don't describe your face or body there; your appearance is added automatically.",
     );
     return lines.join("\n");
@@ -133,7 +134,7 @@ function historyMessages(messages) {
 }
 
 // ---------- photos ----------
-const IN_PERSON_STYLE = "First-person POV photo through the viewer's own eyes, at eye level and close up, about a metre away, the adult person facing the viewer and looking into the lens as if making eye contact with you, framed from the head down to the thighs, the person filling most of the frame";
+const IN_PERSON_STYLE = "Point-of-view photo at eye level from about a metre away, the camera at head height of someone standing or sitting with them, framed from the head down to the thighs, the person filling most of the frame";
 const DEFAULT_STYLE = "Candid photo, authentic and unposed";
 
 // Appended to every photo prompt: pushes Z-Image away from the smooth, "plastic"
@@ -141,12 +142,16 @@ const DEFAULT_STYLE = "Candid photo, authentic and unposed";
 const REALISM_LIGHT = "Soft, directional natural light from the side falls across the face, highlighting natural skin texture, fine lines around the eyes, visible pores and subtle blemishes.";
 const REALISM_FILM = "Shot on 35mm film, 85mm lens at f/2.0, shallow depth of field, natural film grain, unretouched, raw candid photography, authentic expression, subtle catchlights in the eyes.";
 // In person: close framing that shows most of the body, with little background.
-const REALISM_FULL = "Soft, directional natural light, real skin texture, visible pores, unretouched. Shot on 35mm film, 50mm lens at f/2.0, shallow depth of field so the background is softly blurred and only hinted at, natural film grain, raw candid photography, authentic expression, subtle catchlights in the eyes. Immersive first-person point of view, as if you are there with them; tight framing with the person filling the frame and very little background visible.";
+const REALISM_FULL = "Soft, directional natural light, real skin texture, visible pores, unretouched. Shot on 35mm film, 50mm lens at f/2.0, shallow depth of field so the background is softly blurred and only hinted at, natural film grain, raw candid photography, authentic expression, subtle catchlights in the eyes. Only one person in the photo, no other people or hands in frame; tight framing with very little background visible.";
 const REALISM_PHONE = "Shot on a smartphone camera, natural sensor noise, unretouched, raw candid photo, authentic expression, subtle catchlights in the eyes.";
 
 function photoPrompt(c, scene, inPerson) {
   const style = inPerson ? IN_PERSON_STYLE : c.photoStyle?.trim() || DEFAULT_STYLE;
   const realism = inPerson ? [REALISM_FULL] : [REALISM_LIGHT, /selfie/i.test(scene) ? REALISM_PHONE : REALISM_FILM];
+  if (inPerson) { // lead with the moment so the model follows it, then who they are, then the look
+    return [scene.replace(/\.?$/, "."), `${c.name || "The person"} is an adult: ${c.appearance?.trim() || c.name}.`, `${style}.`, ...realism]
+      .join(" ").replace(/\.\./g, ".").slice(0, 3500);
+  }
   return [`${style}.`, `The person: ${c.appearance?.trim() || c.name}.`, `Scene: ${scene}`, ...realism]
     .join(" ").replace(/\.\./g, ".").slice(0, 3500);
 }
@@ -376,7 +381,13 @@ export async function handleApi(req, { key, store, wiro }) {
       let url;
       if (body.inPerson && wiro?.key && wiro?.secret) {
         // Wiro first; if it fails (e.g. credit ran out), fall back to Pollinations.
-        url = await wiroPhoto(wiro, photoPrompt(c, scene, true)).catch((e) => {
+        const prompt = photoPrompt(c, scene, true);
+        url = await wiroPhoto(wiro, prompt).catch(async (e) => {
+          // Low balances allow only one Wiro task at a time: wait briefly and retry once.
+          if (!/concurrent/i.test(e.message)) throw e;
+          await new Promise((ok) => setTimeout(ok, 6000));
+          return wiroPhoto(wiro, prompt);
+        }).catch((e) => {
           console.error("Wiro failed, using Pollinations:", e.message);
           return null;
         });

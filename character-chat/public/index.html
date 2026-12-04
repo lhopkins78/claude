@@ -265,7 +265,7 @@
 const $ = (id) => document.getElementById(id);
 const DEFAULT_MODEL = "mistralai/mistral-large-4";
 const state = { settings: {}, models: [], characters: [], current: null, chats: {}, busy: {}, person: {}, sceneBusy: {} };
-const SCENE_EVERY = 2; // new background photo after this many in-person replies
+const SCENE_EVERY = 1; // new background photo after this many in-person replies
 
 function el(tag, attrs = {}, ...kids) {
   const n = document.createElement(tag);
@@ -613,10 +613,11 @@ function sceneTick(id, scene) {
 
 async function updateScene(id, p) {
   const c = state.characters.find((x) => x.id === id);
+  const scene = p.scene;
   state.sceneBusy[id] = true;
   if (id === state.current) updateStatus();
   try {
-    const { url } = await api("/api/photo", { method: "POST", body: { character: c, scene: p.scene, inPerson: true } });
+    const { url } = await api("/api/photo", { method: "POST", body: { character: c, scene, inPerson: true } });
     await new Promise((ok) => { const i = new Image(); i.onload = i.onerror = ok; i.src = url; });
     if (state.person[id] === p) {
       p.sceneUrl = url;
@@ -629,6 +630,8 @@ async function updateScene(id, p) {
   }
   state.sceneBusy[id] = false;
   if (id === state.current) updateStatus();
+  // The conversation moved on while this photo was being made: catch up now.
+  if (state.person[id] === p && p.scene !== scene) updateScene(id, p);
 }
 
 // ---------- learning ----------
