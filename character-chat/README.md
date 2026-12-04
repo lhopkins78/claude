@@ -1,0 +1,26 @@
+# Character Chat
+
+A WhatsApp-style app for chatting with characters you create, using Pollinations
+language models. Characters can send photos of themselves, generated with Z-Image
+from their saved appearance plus a scene the model writes from the conversation.
+
+- `lib/api.mjs`: the API (web Request/Response). Holds the Pollinations key, builds each
+  character's instructions, streams replies, generates photos and stores them on
+  `media.pollinations.ai`.
+- `netlify/functions/api.mjs`: runs the API on Netlify, saving characters, settings and
+  conversations in Netlify Blobs (store `character-chat`).
+- `server.mjs`: runs it locally, saving to `./data`.
+- `public/index.html`: the whole interface.
+
+## Run locally
+
+```bash
+npm install
+cp .env.example .env   # then put your sk_ key in POLLINATIONS_KEY
+npm start              # http://localhost:3000
+```
+
+## Deploy
+
+Netlify project `character-chat`, deployed from this folder. Set `POLLINATIONS_KEY` in the
+project's environment variables.

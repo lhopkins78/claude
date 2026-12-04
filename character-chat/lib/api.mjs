@@ -1,0 +1,270 @@
+// Character Chat API, written against web-standard Request/Response so the same
+// code runs in a Netlify Function and in the local Node server.
+// `store` provides async get(key), set(key, value), del(key), list(prefix).
+const GEN = "https://gen.pollinations.ai";
+const MEDIA = "https://media.pollinations.ai";
+const PHOTO_MODEL = "tongyi-mai/z-image-turbo";
+const HISTORY = 40; // messages of history sent to the model
+
+class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+const json = (status, body) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+const str = (v, max = 4000) => (typeof v === "string" ? v.slice(0, max) : "");
+const validId = (id) => typeof id === "string" && /^[a-zA-Z0-9-]{8,64}$/.test(id);
+
+async function upstreamError(r) {
+  let msg = await r.text().catch(() => "");
+  for (let i = 0; i < 3 && msg.trim().startsWith("{"); i++) {
+    try {
+      const j = JSON.parse(msg);
+      msg = j.error?.message || j.message || (typeof j.error === "string" ? j.error : msg);
+      if (typeof msg !== "string") msg = JSON.stringify(msg);
+    } catch {
+      break;
+    }
+  }
+  return new HttpError(r.status >= 400 ? r.status : 502, (msg || `Pollinations returned ${r.status}`).slice(0, 500));
+}
+
+// ---------- models ----------
+let modelCache = { at: 0, data: null };
+async function textModels(auth) {
+  if (modelCache.data && Date.now() - modelCache.at < 10 * 60 * 1000) return modelCache.data;
+  const r = await fetch(`${GEN}/text/models`, { headers: auth });
+  if (!r.ok) throw await upstreamError(r);
+  const list = await r.json();
+  const perMillion = (v) => (v ? Math.round(Number(v) * 1e6 * 100) / 100 : null);
+  const data = list
+    .filter((m) => !m.community && !m.is_specialized && !m.agent
+      && (m.supported_endpoints || []).includes("/v1/chat/completions")
+      && (m.output_modalities || []).join() === "text")
+    .map((m) => ({
+      id: m.name,
+      title: m.title || m.name,
+      description: m.description || "",
+      reasoning: !!m.reasoning,
+      paidOnly: !!m.paid_only,
+      inPrice: perMillion(m.pricing?.promptTextTokens),
+      outPrice: perMillion(m.pricing?.completionTextTokens),
+    }))
+    .sort((a, b) => a.title.localeCompare(b.title));
+  modelCache = { at: Date.now(), data };
+  return data;
+}
+
+// ---------- prompts ----------
+function systemPrompt(c, settings, localTime) {
+  const lines = [
+    `This is a creative role-play that ${settings.userName || "the user"} set up. You play ${c.name}, a character they created, and the two of you are texting in a messaging app like WhatsApp. Reply as ${c.name} would.`,
+    "",
+    "Your profile:",
+  ];
+  const fields = [
+    ["Who you are", c.bio],
+    ["Appearance", c.appearance],
+    ["Personality", c.personality],
+    ["Tendencies and habits", c.tendencies],
+    ["Backstory", c.backstory],
+    [`Relationship with ${settings.userName || "the user"}`, c.relationship],
+    ["How you text", c.style],
+    ["Things to remember", c.memory],
+  ];
+  for (const [label, v] of fields) if (v && v.trim()) lines.push(`- ${label}: ${v.trim()}`);
+  if (settings.userAbout?.trim()) lines.push("", `About ${settings.userName || "the user"}: ${settings.userAbout.trim()}`);
+  if (localTime) lines.push("", `Their local date and time right now: ${localTime}.`);
+  lines.push(
+    "",
+    "How to reply:",
+    "- Write like a real person texting: natural, usually short, in your own voice. Emoji only if it suits you.",
+    "- To send several messages in a row, separate them with a blank line.",
+    `- Keep the role-play going naturally from ${c.name}'s point of view.`,
+    "",
+    "Photos:",
+    "- You can send photos of yourself from your phone. Do it when asked, or occasionally when it fits naturally.",
+    "- To send one, put a line on its own: [PHOTO: what the photo shows]",
+    "- In the description say where you are, what you're doing and wearing, your pose and expression, the framing (selfie, mirror selfie, someone else took it…) and the lighting. Keep it consistent with the conversation: place, time of day, what you said you're wearing.",
+    "- Don't describe your face or body there; your appearance is added automatically.",
+    "- Send at most one photo per reply, and talk about it the way a person would when sending a pic.",
+  );
+  return lines.join("\n");
+}
+
+function historyMessages(messages) {
+  return messages.slice(-HISTORY).flatMap((m) => {
+    if (m.role === "user" && m.text) return [{ role: "user", content: str(m.text, 8000) }];
+    if (m.role === "assistant") {
+      const parts = [];
+      if (m.text) parts.push(str(m.text, 8000));
+      if (m.photo?.scene) parts.push(`[PHOTO: ${str(m.photo.scene, 1000)}]`);
+      return parts.length ? [{ role: "assistant", content: parts.join("\n") }] : [];
+    }
+    return [];
+  });
+}
+
+// ---------- photos ----------
+function photoPrompt(c, scene) {
+  const style = c.photoStyle?.trim() || "Candid smartphone photo, realistic, natural lighting, authentic and unposed";
+  return [style, `The person: ${c.appearance?.trim() || c.name}.`, `Scene: ${scene}`].join(" ").slice(0, 3500);
+}
+
+async function uploadMedia(auth, buf, contentType) {
+  const r = await fetch(`${MEDIA}/upload`, {
+    method: "POST",
+    headers: { ...auth, "Content-Type": contentType, "Content-Length": String(buf.byteLength) },
+    body: buf,
+  });
+  if (!r.ok) throw await upstreamError(r);
+  return (await r.json()).url;
+}
+
+async function makePhoto(auth, c, scene, { width = 768, height = 1024 } = {}) {
+  const seed = Math.floor(Math.random() * 2147483647);
+  const qs = new URLSearchParams({ model: PHOTO_MODEL, width, height, seed });
+  const r = await fetch(`${GEN}/image/${encodeURIComponent(photoPrompt(c, scene))}?${qs}`, { headers: auth });
+  if (!r.ok) throw await upstreamError(r);
+  const type = r.headers.get("content-type") || "image/jpeg";
+  if (!type.startsWith("image/")) throw new HttpError(502, "Image generation failed");
+  return uploadMedia(auth, await r.arrayBuffer(), type);
+}
+
+// ---------- characters ----------
+const CHARACTER_FIELDS = {
+  name: 80, avatar: 500, bio: 2000, appearance: 2000, personality: 3000, tendencies: 3000,
+  backstory: 4000, relationship: 1000, style: 1500, memory: 4000, photoStyle: 500, greeting: 1000, model: 200,
+};
+function cleanCharacter(id, body) {
+  const c = { id };
+  for (const [k, max] of Object.entries(CHARACTER_FIELDS)) c[k] = str(body[k], max);
+  if (!c.name.trim()) throw new HttpError(400, "Name is required");
+  if (c.avatar && !c.avatar.startsWith("https://")) c.avatar = "";
+  c.createdAt = Number(body.createdAt) || Date.now();
+  c.updatedAt = Date.now();
+  return c;
+}
+
+function cleanMessages(list) {
+  if (!Array.isArray(list)) throw new HttpError(400, "messages must be an array");
+  return list.slice(-2000).map((m) => {
+    const out = { id: str(m.id, 64), role: m.role === "assistant" ? "assistant" : "user", time: Number(m.time) || Date.now() };
+    if (m.text) out.text = str(m.text, 8000);
+    if (m.photo && typeof m.photo === "object") {
+      out.photo = { scene: str(m.photo.scene, 1000) };
+      if (typeof m.photo.url === "string" && m.photo.url.startsWith("https://")) out.photo.url = m.photo.url;
+      if (m.photo.error) out.photo.error = str(m.photo.error, 300);
+    }
+    return out;
+  });
+}
+
+// ---------- router ----------
+export async function handleApi(req, { key, store }) {
+  try {
+    if (!key || !key.startsWith("sk_")) throw new HttpError(500, "Server is missing POLLINATIONS_KEY");
+    const auth = { Authorization: `Bearer ${key}` };
+    const { pathname } = new URL(req.url);
+    const body = req.method === "POST" || req.method === "PUT"
+      ? await req.json().catch(() => { throw new HttpError(400, "Invalid JSON"); })
+      : null;
+
+    if (req.method === "GET" && pathname === "/api/models") return json(200, await textModels(auth));
+
+    if (pathname === "/api/settings") {
+      if (req.method === "GET") return json(200, (await store.get("settings")) || {});
+      if (req.method === "PUT") {
+        const s = { userName: str(body.userName, 80), userAbout: str(body.userAbout, 2000), defaultModel: str(body.defaultModel, 200) };
+        await store.set("settings", s);
+        return json(200, s);
+      }
+    }
+
+    if (req.method === "GET" && pathname === "/api/characters") {
+      const keys = await store.list("characters/");
+      const items = await Promise.all(keys.map(async (k) => {
+        const id = k.slice("characters/".length);
+        const [c, chat] = await Promise.all([store.get(k), store.get(`chats/${id}`)]);
+        const last = chat?.messages?.at(-1);
+        return c && {
+          ...c,
+          last: last ? { text: last.text || (last.photo ? "📷 Photo" : ""), role: last.role, time: last.time } : null,
+        };
+      }));
+      return json(200, items.filter(Boolean).sort((a, b) => (b.last?.time || b.updatedAt) - (a.last?.time || a.updatedAt)));
+    }
+
+    let m = pathname.match(/^\/api\/characters\/([^/]+)$/);
+    if (m) {
+      if (!validId(m[1])) throw new HttpError(400, "Bad id");
+      if (req.method === "PUT") {
+        const c = cleanCharacter(m[1], body);
+        await store.set(`characters/${m[1]}`, c);
+        return json(200, c);
+      }
+      if (req.method === "DELETE") {
+        await Promise.all([store.del(`characters/${m[1]}`), store.del(`chats/${m[1]}`)]);
+        return json(200, { ok: true });
+      }
+    }
+
+    m = pathname.match(/^\/api\/chats\/([^/]+)$/);
+    if (m) {
+      if (!validId(m[1])) throw new HttpError(400, "Bad id");
+      if (req.method === "GET") return json(200, (await store.get(`chats/${m[1]}`)) || { messages: [] });
+      if (req.method === "PUT") {
+        const chat = { messages: cleanMessages(body.messages), updatedAt: Date.now() };
+        await store.set(`chats/${m[1]}`, chat);
+        return json(200, { ok: true });
+      }
+    }
+
+    // Stream a character's reply. The browser parses OpenAI-style SSE chunks.
+    if (req.method === "POST" && pathname === "/api/reply") {
+      const c = body.character || {};
+      if (!str(c.name)) throw new HttpError(400, "character is required");
+      const settings = (await store.get("settings")) || {};
+      const model = str(body.model, 200) || c.model || settings.defaultModel || "mistralai/mistral-large-4";
+      const messages = [
+        { role: "system", content: systemPrompt(c, settings, str(body.localTime, 100)) },
+        ...historyMessages(Array.isArray(body.messages) ? body.messages : []),
+      ];
+      if (body.wantPhoto) {
+        messages.push({ role: "system", content: "They are asking you for a photo right now. Your reply must include exactly one [PHOTO: ...] line." });
+      }
+      const r = await fetch(`${GEN}/v1/chat/completions`, {
+        method: "POST",
+        headers: { ...auth, "Content-Type": "application/json" },
+        body: JSON.stringify({ model, messages, stream: true, temperature: 0.9 }),
+      });
+      if (!r.ok) throw await upstreamError(r);
+      return new Response(r.body, { headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" } });
+    }
+
+    if (req.method === "POST" && pathname === "/api/photo") {
+      const c = body.character || {};
+      const scene = str(body.scene, 1000).trim();
+      if (!scene) throw new HttpError(400, "scene is required");
+      const size = body.square ? { width: 768, height: 768 } : undefined;
+      return json(200, { url: await makePhoto(auth, c, scene, size) });
+    }
+
+    if (req.method === "POST" && pathname === "/api/upload") {
+      // body: { data: base64 data URL } — small avatar images only
+      const match = /^data:(image\/[a-z+.-]+);base64,(.+)$/.exec(str(body.data, 6_000_000));
+      if (!match) throw new HttpError(400, "Expected an image data URL");
+      return json(200, { url: await uploadMedia(auth, Buffer.from(match[2], "base64"), match[1]) });
+    }
+
+    throw new HttpError(404, "Not found");
+  } catch (err) {
+    const status = err instanceof HttpError && err.status >= 400 && err.status < 600 ? err.status : 500;
+    if (status >= 500) console.error(err);
+    return json(status, { error: err.message || "Server error" });
+  }
+}
