@@ -92,7 +92,7 @@ function systemPrompt(c, settings, localTime, inPerson) {
       "",
       "Scene:",
       `- End every reply with a line on its own: [SCENE: what ${user} sees right now]`,
-      "- Describe a full-length view of you from where they are: the place, what you're wearing, your pose, what you're doing, your expression, and the lighting and time of day.",
+      "- Describe a close view of you from where they are, from head to knees: what you're wearing, your pose, what you're doing with your hands, your expression, the lighting, and briefly the place and time of day.",
       "- Keep it consistent with the conversation. Change it when you move somewhere, change clothes or do something new.",
       "- Don't describe your face or body there; your appearance is added automatically.",
     );
@@ -131,15 +131,15 @@ function historyMessages(messages) {
 }
 
 // ---------- photos ----------
-const IN_PERSON_STYLE = "Full-length photo taken from eye level as if standing a few metres in front of them, showing the whole person from head to toe";
+const IN_PERSON_STYLE = "Close-up three-quarter-length photo taken from eye level as if standing right in front of them, framed from the head down to the knees, the person filling most of the frame";
 const DEFAULT_STYLE = "Candid photo, authentic and unposed";
 
 // Appended to every photo prompt: pushes Z-Image away from the smooth, "plastic"
 // AI look towards real skin and real film.
 const REALISM_LIGHT = "Soft, directional natural light from the side falls across the face, highlighting natural skin texture, fine lines around the eyes, visible pores and subtle blemishes.";
 const REALISM_FILM = "Shot on 35mm film, 85mm lens at f/2.0, shallow depth of field, natural film grain, unretouched, raw candid photography, authentic expression, subtle catchlights in the eyes.";
-// In person the whole body must fit, so a wider lens and no close-up face detail.
-const REALISM_FULL = "Natural light, real skin texture, unretouched. Shot on 35mm film, 35mm lens at f/2.8, natural film grain, raw candid photography, authentic expression. The entire body is in frame from head to shoes, with space above the head and below the feet.";
+// In person: close framing that shows most of the body, with little background.
+const REALISM_FULL = "Soft, directional natural light, real skin texture, visible pores, unretouched. Shot on 35mm film, 50mm lens at f/2.0, shallow depth of field so the background is softly blurred and only hinted at, natural film grain, raw candid photography, authentic expression, subtle catchlights in the eyes. Tight framing: the person fills the frame from just above the head to the knees, very little background visible.";
 const REALISM_PHONE = "Shot on a smartphone camera, natural sensor noise, unretouched, raw candid photo, authentic expression, subtle catchlights in the eyes.";
 
 function photoPrompt(c, scene, inPerson) {
