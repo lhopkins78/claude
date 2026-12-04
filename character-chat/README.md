@@ -5,6 +5,8 @@ language models. Characters can send photos of themselves, generated with Z-Imag
 from their saved appearance plus a scene the model writes from the conversation.
 "Meet up" switches to an in-person view: you talk over a full-length photo of the
 character, and the photo is regenerated from the conversation every two replies.
+Every 10 messages (and after each meet-up) the character's memory, relationship and
+tendencies are updated from the conversation (`/api/learn`).
 
 - `lib/api.mjs`: the API (web Request/Response). Holds the Pollinations key, builds each
   character's instructions, streams replies, generates photos and stores them on

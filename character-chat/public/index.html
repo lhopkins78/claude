@@ -118,6 +118,8 @@
   #viewer { text-align: center; }
   #viewer img { max-width: 100%; max-height: calc(100dvh - 240px); border-radius: 6px; display: block; margin: 0 auto 8px; }
   #viewer .cap { color: var(--muted); font-size: 13px; margin: 0 0 6px; text-align: left; }
+  .toast { position: fixed; left: 50%; top: 70px; transform: translateX(-50%); background: var(--head); color: var(--text); padding: 8px 14px; border-radius: 18px; box-shadow: 0 4px 16px rgba(0,0,0,.25); font-size: 13px; z-index: 20; max-width: calc(100vw - 32px); text-align: center; transition: opacity .6s; }
+  .toast.gone { opacity: 0; }
   #lightbox { width: auto; max-width: 96vw; background: transparent; }
   /* in person */
   .pill { border: 1px solid var(--line); background: var(--panel); color: var(--accent); border-radius: 18px; padding: 6px 12px; font-size: 13px; font-weight: 600; flex: none; white-space: nowrap; }
@@ -207,13 +209,13 @@
       <label for="f-bio">Who they are <span class="hint">age, job, where they live…</span></label><textarea id="f-bio" name="bio"></textarea>
       <label for="f-appearance">Appearance <span class="hint">used for every photo they send</span></label><textarea id="f-appearance" name="appearance" placeholder="e.g. 28-year-old woman, long wavy auburn hair, green eyes, freckles, slim, casual style"></textarea>
       <label for="f-personality">Personality</label><textarea id="f-personality" name="personality"></textarea>
-      <label for="f-tendencies">Tendencies and habits</label><textarea id="f-tendencies" name="tendencies" placeholder="e.g. teases a lot, gets jealous easily, always running late, loves sending gym selfies"></textarea>
+      <label for="f-tendencies">Tendencies and habits <span class="hint">grows as you chat</span></label><textarea id="f-tendencies" name="tendencies" placeholder="e.g. teases a lot, gets jealous easily, always running late, loves sending gym selfies"></textarea>
       <label for="f-backstory">Backstory</label><textarea id="f-backstory" name="backstory"></textarea>
-      <label for="f-relationship">Relationship to you</label><input id="f-relationship" name="relationship" placeholder="e.g. old friend from university">
+      <label for="f-relationship">Relationship to you <span class="hint">updates as you chat</span></label><textarea id="f-relationship" name="relationship" placeholder="e.g. old friend from university"></textarea>
       <label for="f-style">How they text</label><input id="f-style" name="style" placeholder="e.g. lowercase, lots of emoji, short bursts">
       <label for="f-photoStyle">Photo style <span class="hint">optional</span></label><input id="f-photoStyle" name="photoStyle" placeholder="Candid photo, authentic and unposed (skin texture and film look are always added)">
       <label for="f-greeting">First message <span class="hint">optional, they send it when you first open the chat</span></label><input id="f-greeting" name="greeting">
-      <label for="f-memory">Things they should remember <span class="hint">optional, you can add to this as you go</span></label><textarea id="f-memory" name="memory"></textarea>
+      <label for="f-memory">Things they remember <span class="hint">updated automatically as you chat; you can edit it too</span></label><textarea id="f-memory" name="memory"></textarea>
       <label for="f-model">Language model</label><select id="f-model" name="model"></select>
     </div>
     <footer>
@@ -525,6 +527,7 @@ async function reply(id, wantPhoto) {
     refresh(id);
     if (scene) await makePhoto(id, msg);
     if (inPerson) sceneTick(id, view);
+    maybeLearn(id);
   } catch (e) {
     if (added && !msg.text) state.chats[id] = state.chats[id].filter((m) => m !== msg);
     state.busy[id] = false;
@@ -594,6 +597,7 @@ function meet() {
   applyMode();
   refresh(id);
   if (state.person[id]) reply(id, false);
+  else maybeLearn(id, 4); // after a meet-up, learn from it straight away
 }
 
 // After each in-person reply: refresh the background every SCENE_EVERY replies.
@@ -625,6 +629,38 @@ async function updateScene(id, p) {
   }
   state.sceneBusy[id] = false;
   if (id === state.current) updateStatus();
+}
+
+// ---------- learning ----------
+// Every LEARN_EVERY messages the server reads the new part of the conversation
+// and updates the character's memory, relationship and tendencies.
+const LEARN_EVERY = 10;
+const learning = {};
+async function maybeLearn(id, min = LEARN_EVERY) {
+  const c = state.characters.find((x) => x.id === id);
+  if (!c || learning[id] || $("editor").open) return;
+  const fresh = (state.chats[id] || []).filter((m) => m.time > (c.learnedAt || 0) && (m.role === "user" || m.role === "assistant"));
+  if (fresh.length < min) return;
+  learning[id] = true;
+  try {
+    clearTimeout(saveTimers[id]);
+    await putChat(id); // the server learns from the saved conversation
+    const { character, changed } = await api("/api/learn", { method: "POST", body: { id } });
+    const i = state.characters.findIndex((x) => x.id === id);
+    if (i >= 0 && !$("editor").open) state.characters[i] = { ...state.characters[i], ...character };
+    if (changed.length) toast(`🧠 ${c.name} remembered something new (${changed.map((k) => LEARN_LABELS[k]).join(", ")})`);
+  } catch (e) {
+    console.error("learning failed", e);
+  }
+  learning[id] = false;
+}
+const LEARN_LABELS = { memory: "memories", relationship: "relationship", tendencies: "habits" };
+
+function toast(text) {
+  const t = el("div", { class: "toast" }, text);
+  document.body.append(t);
+  setTimeout(() => t.classList.add("gone"), 3500);
+  setTimeout(() => t.remove(), 4200);
 }
 
 function refresh(id) {

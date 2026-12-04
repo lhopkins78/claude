@@ -180,6 +180,7 @@ function cleanCharacter(id, body) {
   for (const [k, max] of Object.entries(CHARACTER_FIELDS)) c[k] = str(body[k], max);
   if (!c.name.trim()) throw new HttpError(400, "Name is required");
   if (c.avatar && !c.avatar.startsWith("https://")) c.avatar = "";
+  c.learnedAt = Number(body.learnedAt) || 0;
   c.createdAt = Number(body.createdAt) || Date.now();
   c.updatedAt = Date.now();
   return c;
@@ -211,6 +212,42 @@ function cleanPerson(p) {
     scene: str(p.scene, 1000),
     since: Math.max(0, Math.min(99, Number(p.since) || 0)),
   };
+}
+
+// ---------- learning ----------
+// Profile fields the character "learns": updated from the conversation by a
+// model that reads the profile plus the messages since the last update.
+const LEARN_FIELDS = {
+  memory: "Things to remember: a concise bullet list of what matters for the future — facts the user shared about themselves (job, family, likes, plans, worries), things you did together, promises, plans, inside jokes, and anything you told them about yourself that you must stay consistent with. Merge with the existing list, drop trivia, keep it under about 2500 characters.",
+  relationship: "Relationship with the user: 1-3 sentences on where the relationship stands now and how it feels, updated if it has changed.",
+  tendencies: "Tendencies and habits: the existing list, plus new habits, preferences or quirks the character has shown or revealed. Keep what's there unless the conversation contradicts it.",
+};
+
+function learnPrompt(c, settings, messages) {
+  const user = settings.userName || "the user";
+  const transcript = messages.map((m) =>
+    m.role === "event" ? `(${m.text})`
+      : `${m.role === "user" ? user : c.name}: ${m.text || ""}${m.photo?.scene ? ` [sent a photo: ${m.photo.scene}]` : ""}`).join("\n");
+  return [
+    `You keep the character profile of ${c.name} up to date for an ongoing role-play chat with ${user}. Read the profile and the new part of the conversation, then update these fields:`,
+    ...Object.entries(LEARN_FIELDS).map(([k, d]) => `- "${k}": ${d}`),
+    "",
+    "Current profile:",
+    `Name: ${c.name}`,
+    ...[["Who they are", c.bio], ["Personality", c.personality], ...Object.keys(LEARN_FIELDS).map((k) => [k, c[k]])]
+      .map(([k, v]) => `${k}: ${v?.trim() || "(empty)"}`),
+    "",
+    "New conversation:",
+    transcript,
+    "",
+    'Reply with only a JSON object with the keys "memory", "relationship" and "tendencies", each holding the full new text of that field (plain text, bullets as "- " lines). Copy a field unchanged if nothing new was learned for it.',
+  ].join("\n");
+}
+
+function parseJsonObject(text) {
+  const start = text.indexOf("{"), end = text.lastIndexOf("}");
+  if (start < 0 || end <= start) return null;
+  try { return JSON.parse(text.slice(start, end + 1)); } catch { return null; }
 }
 
 // ---------- router ----------
@@ -347,6 +384,36 @@ export async function handleApi(req, { key, store }) {
         if (chat.person?.sceneUrl) add({ url: chat.person.sceneUrl, scene: chat.person.scene, inPerson: true, time: chat.updatedAt });
         return json(200, items.sort((a, b) => b.time - a.time));
       }
+    }
+
+    if (req.method === "POST" && pathname === "/api/learn") {
+      const id = str(body.id, 64);
+      if (!validId(id)) throw new HttpError(400, "Bad id");
+      const [c, chat, settings] = await Promise.all([store.get(`characters/${id}`), store.get(`chats/${id}`), store.get("settings")]);
+      if (!c) throw new HttpError(404, "No such character");
+      const fresh = (chat?.messages || []).filter((m) => m.time > (c.learnedAt || 0) && (m.text || m.photo)).slice(-80);
+      if (fresh.length < 2) return json(200, { character: c, changed: [] });
+      const model = c.model || settings?.defaultModel || "mistralai/mistral-large-4";
+      const r = await fetch(`${GEN}/v1/chat/completions`, {
+        method: "POST",
+        headers: { ...auth, "Content-Type": "application/json" },
+        body: JSON.stringify({ model, temperature: 0.3, messages: [{ role: "user", content: learnPrompt(c, settings || {}, fresh) }] }),
+      });
+      if (!r.ok) throw await upstreamError(r);
+      const content = (await r.json()).choices?.[0]?.message?.content;
+      const text = typeof content === "string" ? content
+        : Array.isArray(content) ? content.map((p) => (p?.type === "text" ? p.text || "" : "")).join("") : "";
+      const out = parseJsonObject(text);
+      if (!out) throw new HttpError(502, "The model didn't return a profile update");
+      const changed = [];
+      for (const k of Object.keys(LEARN_FIELDS)) {
+        const v = typeof out[k] === "string" ? out[k].trim().slice(0, CHARACTER_FIELDS[k]) : "";
+        if (v && v !== (c[k] || "").trim()) { c[k] = v; changed.push(k); }
+      }
+      c.learnedAt = fresh.at(-1).time;
+      c.updatedAt = Date.now();
+      await store.set(`characters/${id}`, c);
+      return json(200, { character: c, changed });
     }
 
     if (req.method === "POST" && pathname === "/api/upload") {
