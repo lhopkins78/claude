@@ -60,9 +60,12 @@ async function textModels(auth) {
 }
 
 // ---------- prompts ----------
-function systemPrompt(c, settings, localTime) {
+function systemPrompt(c, settings, localTime, inPerson) {
+  const user = settings.userName || "the user";
   const lines = [
-    `This is a creative role-play that ${settings.userName || "the user"} set up. You play ${c.name}, a character they created, and the two of you are texting in a messaging app like WhatsApp. Reply as ${c.name} would.`,
+    inPerson
+      ? `This is a creative role-play that ${user} set up. You play ${c.name}, a character they created. The two of you have met up and are together in person right now, not texting. Reply as ${c.name} would.`
+      : `This is a creative role-play that ${user} set up. You play ${c.name}, a character they created, and the two of you are texting in a messaging app like WhatsApp. Reply as ${c.name} would.`,
     "",
     "Your profile:",
   ];
@@ -79,6 +82,22 @@ function systemPrompt(c, settings, localTime) {
   for (const [label, v] of fields) if (v && v.trim()) lines.push(`- ${label}: ${v.trim()}`);
   if (settings.userAbout?.trim()) lines.push("", `About ${settings.userName || "the user"}: ${settings.userAbout.trim()}`);
   if (localTime) lines.push("", `Their local date and time right now: ${localTime}.`);
+  if (inPerson) {
+    lines.push(
+      "",
+      "How to reply:",
+      "- Say what you say out loud, in your own voice. Put brief actions, gestures and expressions in *asterisks*.",
+      "- Keep replies fairly short and conversational, and react to where you are and what is happening.",
+      `- Keep the role-play going naturally from ${c.name}'s point of view. You can suggest going somewhere or doing something.`,
+      "",
+      "Scene:",
+      `- End every reply with a line on its own: [SCENE: what ${user} sees right now]`,
+      "- Describe a full-length view of you from where they are: the place, what you're wearing, your pose, what you're doing, your expression, and the lighting and time of day.",
+      "- Keep it consistent with the conversation. Change it when you move somewhere, change clothes or do something new.",
+      "- Don't describe your face or body there; your appearance is added automatically.",
+    );
+    return lines.join("\n");
+  }
   lines.push(
     "",
     "How to reply:",
@@ -99,10 +118,12 @@ function systemPrompt(c, settings, localTime) {
 function historyMessages(messages) {
   return messages.slice(-HISTORY).flatMap((m) => {
     if (m.role === "user" && m.text) return [{ role: "user", content: str(m.text, 8000) }];
+    if (m.role === "event" && m.text) return [{ role: "system", content: `(${str(m.text, 300)})` }];
     if (m.role === "assistant") {
       const parts = [];
       if (m.text) parts.push(str(m.text, 8000));
       if (m.photo?.scene) parts.push(`[PHOTO: ${str(m.photo.scene, 1000)}]`);
+      if (m.scene) parts.push(`[SCENE: ${str(m.scene, 1000)}]`);
       return parts.length ? [{ role: "assistant", content: parts.join("\n") }] : [];
     }
     return [];
@@ -110,8 +131,10 @@ function historyMessages(messages) {
 }
 
 // ---------- photos ----------
-function photoPrompt(c, scene) {
-  const style = c.photoStyle?.trim() || "Candid smartphone photo, realistic, natural lighting, authentic and unposed";
+const IN_PERSON_STYLE = "Realistic photo taken from eye level as if standing a few metres in front of them, full-length shot showing the whole person from head to toe, natural lighting";
+
+function photoPrompt(c, scene, inPerson) {
+  const style = inPerson ? IN_PERSON_STYLE : c.photoStyle?.trim() || "Candid smartphone photo, realistic, natural lighting, authentic and unposed";
   return [style, `The person: ${c.appearance?.trim() || c.name}.`, `Scene: ${scene}`].join(" ").slice(0, 3500);
 }
 
@@ -125,10 +148,10 @@ async function uploadMedia(auth, buf, contentType) {
   return (await r.json()).url;
 }
 
-async function makePhoto(auth, c, scene, { width = 768, height = 1024 } = {}) {
+async function makePhoto(auth, c, scene, { width = 768, height = 1024, inPerson = false } = {}) {
   const seed = Math.floor(Math.random() * 2147483647);
   const qs = new URLSearchParams({ model: PHOTO_MODEL, width, height, seed });
-  const r = await fetch(`${GEN}/image/${encodeURIComponent(photoPrompt(c, scene))}?${qs}`, { headers: auth });
+  const r = await fetch(`${GEN}/image/${encodeURIComponent(photoPrompt(c, scene, inPerson))}?${qs}`, { headers: auth });
   if (!r.ok) throw await upstreamError(r);
   const type = r.headers.get("content-type") || "image/jpeg";
   if (!type.startsWith("image/")) throw new HttpError(502, "Image generation failed");
@@ -153,8 +176,11 @@ function cleanCharacter(id, body) {
 function cleanMessages(list) {
   if (!Array.isArray(list)) throw new HttpError(400, "messages must be an array");
   return list.slice(-2000).map((m) => {
-    const out = { id: str(m.id, 64), role: m.role === "assistant" ? "assistant" : "user", time: Number(m.time) || Date.now() };
+    const role = ["assistant", "event"].includes(m.role) ? m.role : "user";
+    const out = { id: str(m.id, 64), role, time: Number(m.time) || Date.now() };
     if (m.text) out.text = str(m.text, 8000);
+    if (m.inPerson) out.inPerson = true;
+    if (m.scene) out.scene = str(m.scene, 1000);
     if (m.photo && typeof m.photo === "object") {
       out.photo = { scene: str(m.photo.scene, 1000) };
       if (typeof m.photo.url === "string" && m.photo.url.startsWith("https://")) out.photo.url = m.photo.url;
@@ -162,6 +188,17 @@ function cleanMessages(list) {
     }
     return out;
   });
+}
+
+// In-person state: whether you're together, and the current background photo.
+function cleanPerson(p) {
+  if (!p || typeof p !== "object" || !p.active) return null;
+  return {
+    active: true,
+    sceneUrl: typeof p.sceneUrl === "string" && p.sceneUrl.startsWith("https://") ? p.sceneUrl : "",
+    scene: str(p.scene, 1000),
+    since: Math.max(0, Math.min(99, Number(p.since) || 0)),
+  };
 }
 
 // ---------- router ----------
@@ -193,7 +230,7 @@ export async function handleApi(req, { key, store }) {
         const last = chat?.messages?.at(-1);
         return c && {
           ...c,
-          last: last ? { text: last.text || (last.photo ? "📷 Photo" : ""), role: last.role, time: last.time } : null,
+          last: last ? { text: last.text?.replace(/\[(?:PHOTO|SCENE):[^\]]*\]?/gi, "").trim() || (last.photo ? "📷 Photo" : ""), role: last.role, time: last.time } : null,
         };
       }));
       return json(200, items.filter(Boolean).sort((a, b) => (b.last?.time || b.updatedAt) - (a.last?.time || a.updatedAt)));
@@ -218,7 +255,7 @@ export async function handleApi(req, { key, store }) {
       if (!validId(m[1])) throw new HttpError(400, "Bad id");
       if (req.method === "GET") return json(200, (await store.get(`chats/${m[1]}`)) || { messages: [] });
       if (req.method === "PUT") {
-        const chat = { messages: cleanMessages(body.messages), updatedAt: Date.now() };
+        const chat = { messages: cleanMessages(body.messages), person: cleanPerson(body.person), updatedAt: Date.now() };
         await store.set(`chats/${m[1]}`, chat);
         return json(200, { ok: true });
       }
@@ -230,11 +267,12 @@ export async function handleApi(req, { key, store }) {
       if (!str(c.name)) throw new HttpError(400, "character is required");
       const settings = (await store.get("settings")) || {};
       const model = str(body.model, 200) || c.model || settings.defaultModel || "mistralai/mistral-large-4";
+      const inPerson = !!body.inPerson;
       const messages = [
-        { role: "system", content: systemPrompt(c, settings, str(body.localTime, 100)) },
+        { role: "system", content: systemPrompt(c, settings, str(body.localTime, 100), inPerson) },
         ...historyMessages(Array.isArray(body.messages) ? body.messages : []),
       ];
-      if (body.wantPhoto) {
+      if (body.wantPhoto && !inPerson) {
         messages.push({ role: "system", content: "They are asking you for a photo right now. Your reply must include exactly one [PHOTO: ...] line." });
       }
       const r = await fetch(`${GEN}/v1/chat/completions`, {
@@ -250,7 +288,7 @@ export async function handleApi(req, { key, store }) {
       const c = body.character || {};
       const scene = str(body.scene, 1000).trim();
       if (!scene) throw new HttpError(400, "scene is required");
-      const size = body.square ? { width: 768, height: 768 } : undefined;
+      const size = body.inPerson ? { width: 768, height: 1344, inPerson: true } : body.square ? { width: 768, height: 768 } : undefined;
       return json(200, { url: await makePhoto(auth, c, scene, size) });
     }
 

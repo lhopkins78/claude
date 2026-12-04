@@ -108,6 +108,33 @@
   #modelsel { width: auto; max-width: 180px; padding: 6px 8px; font-size: 13px; }
   @media (max-width: 760px) { #modelsel { display: none; } }
   #lightbox { width: auto; max-width: 96vw; background: transparent; }
+  /* in person */
+  .pill { border: 1px solid var(--line); background: var(--panel); color: var(--accent); border-radius: 18px; padding: 6px 12px; font-size: 13px; font-weight: 600; flex: none; white-space: nowrap; }
+  #chat { position: relative; }
+  #chat > :not(#stage) { position: relative; z-index: 1; }
+  #stage { position: absolute; inset: 0; z-index: 0; overflow: hidden; background: #000; }
+  #stage .bg { position: absolute; inset: -40px; background: center / cover no-repeat; filter: blur(28px) brightness(.55); transition: background-image 1s; }
+  #stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity 1.2s ease; cursor: zoom-in; }
+  #stage img.show { opacity: 1; }
+  #stage .wait { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); color: #fff; text-align: center; font-size: 14px; text-shadow: 0 1px 4px #000; }
+  #stage .wait .spin { border-color: rgba(255,255,255,.3); border-top-color: #fff; }
+  #chat.inperson #chatbar { background: linear-gradient(rgba(0,0,0,.6), rgba(0,0,0,0)); color: #fff; }
+  #chat.inperson #chatbar .status, #chat.inperson #chatbar .iconbtn { color: rgba(255,255,255,.85); }
+  #chat.inperson #chatbar .iconbtn:hover { background: rgba(255,255,255,.15); }
+  #chat.inperson .pill { background: rgba(0,0,0,.35); color: #fff; border-color: rgba(255,255,255,.4); }
+  #chat.inperson #modelsel { background: rgba(0,0,0,.35); color: #fff; border-color: rgba(255,255,255,.3); }
+  #chat.inperson #messages { flex: 0 1 auto; margin-top: auto; max-height: 42%; padding-top: 28px;
+    -webkit-mask-image: linear-gradient(transparent, #000 28px); mask-image: linear-gradient(transparent, #000 28px); }
+  #chat.inperson .bubble { color: #fff; box-shadow: none; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  #chat.inperson .bubble.in { background: rgba(20,20,20,.55); }
+  #chat.inperson .bubble.out { background: rgba(0,92,75,.72); }
+  #chat.inperson .bubble .t { color: rgba(255,255,255,.7); }
+  #chat.inperson .note { background: rgba(0,0,0,.5); color: rgba(255,255,255,.85); }
+  #chat.inperson .typing { background: rgba(20,20,20,.55); }
+  #chat.inperson .typing span { background: #fff; }
+  #chat.inperson .composer { background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.6)); }
+  #chat.inperson .composer textarea { background: rgba(255,255,255,.92); color: #111b21; }
+  .bubble em { opacity: .8; }
   #lightbox img { max-width: 96vw; max-height: 92dvh; display: block; border-radius: 6px; }
 </style>
 </head>
@@ -123,14 +150,16 @@
   </aside>
 
   <section id="chat">
+    <div id="stage" hidden><div class="bg" id="stageBg"></div><div class="wait" id="stageWait"><div class="spin"></div>Meeting up…</div></div>
     <div class="welcome" id="welcome">
-      <div><h2>Character Chat</h2><p>Create a character, then chat with them like on WhatsApp.<br>Ask them for photos any time.</p>
+      <div><h2>Character Chat</h2><p>Create a character, then chat with them like on WhatsApp.<br>Ask them for photos any time, or tap “Meet up” to see them in person.</p>
       <button class="btn" id="welcomeNew">New character</button></div>
     </div>
     <div class="bar" id="chatbar" hidden style="position:relative">
       <button class="iconbtn" id="back" title="Back"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20v-2Z"/></svg></button>
       <div class="avatar" id="chatAvatar"></div>
       <div class="who" id="who" title="Edit profile"><div class="name" id="chatName"></div><div class="status" id="chatStatus"></div></div>
+      <button class="pill" id="meetBtn" title="Meet up in person">🤝 Meet up</button>
       <select id="modelsel" title="Language model for this character"></select>
       <button class="iconbtn" id="menuBtn" title="Menu"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
       <div class="menu" id="menu" hidden>
@@ -199,7 +228,8 @@
 <script>
 const $ = (id) => document.getElementById(id);
 const DEFAULT_MODEL = "mistralai/mistral-large-4";
-const state = { settings: {}, models: [], characters: [], current: null, chats: {}, busy: {} };
+const state = { settings: {}, models: [], characters: [], current: null, chats: {}, busy: {}, person: {}, sceneBusy: {} };
+const SCENE_EVERY = 2; // new background photo after this many in-person replies
 
 function el(tag, attrs = {}, ...kids) {
   const n = document.createElement(tag);
@@ -285,31 +315,43 @@ async function openChat(id) {
     $("messages").replaceChildren(el("div", { class: "note" }, "Loading…"));
     const chat = await api(`/api/chats/${id}`).catch(() => ({ messages: [] }));
     state.chats[id] = chat.messages || [];
+    state.person[id] = chat.person || null;
   }
   if (!state.chats[id].length && c.greeting?.trim()) {
     state.chats[id].push({ id: uid(), role: "assistant", text: c.greeting.trim(), time: Date.now() });
     saveChat(id);
   }
-  if (state.current === id) { renderMessages(); $("input").focus(); }
+  if (state.current === id) { applyMode(); renderMessages(); $("input").focus(); }
 }
 
 function updateStatus() {
   const c = current();
   if (!c) return;
-  $("chatStatus").textContent = state.busy[c.id] === "photo" ? "sending a photo…" : state.busy[c.id] ? "typing…" : "tap here for profile";
+  const p = state.person[c.id];
+  $("chatStatus").textContent = state.busy[c.id] === "photo" ? "sending a photo…"
+    : state.busy[c.id] ? (p ? "talking…" : "typing…")
+    : p ? (state.sceneBusy[c.id] ? "with you · scene changing…" : "with you in person")
+    : "tap here for profile";
 }
 
 function renderMessages() {
   const box = $("messages");
-  const msgs = state.chats[state.current] || [];
+  const inPerson = !!state.person[state.current];
+  let msgs = state.chats[state.current] || [];
+  if (inPerson) { // only this meeting: the trailing run of in-person messages
+    let i = msgs.length;
+    while (i > 0 && msgs[i - 1].inPerson) i--;
+    msgs = msgs.slice(i);
+  }
   box.innerHTML = "";
   let lastDay = null, lastRole = null;
   for (const m of msgs) {
     const day = fmtDay(m.time);
-    if (day !== lastDay) { box.append(el("div", { class: "day" }, day)); lastDay = day; lastRole = null; }
+    if (day !== lastDay && !inPerson) { box.append(el("div", { class: "day" }, day)); lastDay = day; lastRole = null; }
+    if (m.role === "event") { box.append(el("div", { class: "note" }, (m.inPerson ? "🤝 " : "👋 ") + m.text)); lastRole = null; continue; }
     const dir = m.role === "user" ? "out" : "in";
     const parts = m.role === "assistant" ? (m.text || "").split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean) : [m.text || ""].filter(Boolean);
-    const nodes = parts.map((p) => el("div", { class: `bubble ${dir}` }, p));
+    const nodes = parts.map((p) => el("div", { class: `bubble ${dir}` }, ...rich(p)));
     if (m.photo) nodes.push(photoBubble(m));
     nodes.forEach((n, i) => {
       if (i === 0 && lastRole !== m.role) n.classList.add("first");
@@ -323,6 +365,11 @@ function renderMessages() {
     box.append(el("div", { class: "note err" }, state.error.message, el("button", { onclick: () => { const w = state.error?.wantPhoto; state.error = null; reply(state.current, w); } }, "Retry")));
   }
   box.scrollTop = box.scrollHeight;
+}
+
+// *actions* in italics
+function rich(text) {
+  return text.split(/\*([^*\n]+)\*/).map((s, i) => (i % 2 ? el("em", {}, s) : s));
 }
 
 function photoBubble(m) {
@@ -345,7 +392,7 @@ let saveTimers = {};
 function saveChat(id) {
   clearTimeout(saveTimers[id]);
   saveTimers[id] = setTimeout(() => {
-    api(`/api/chats/${id}`, { method: "PUT", body: { messages: state.chats[id] } }).catch((e) => console.error("save failed", e));
+    api(`/api/chats/${id}`, { method: "PUT", body: { messages: state.chats[id], person: state.person[id] } }).catch((e) => console.error("save failed", e));
   }, 300);
 }
 
@@ -358,9 +405,11 @@ function send(wantPhoto = false) {
   if (!text) return;
   $("input").value = "";
   autosize();
-  state.chats[id].push({ id: uid(), role: "user", text, time: Date.now() });
+  const msg = { id: uid(), role: "user", text, time: Date.now() };
+  if (state.person[id]) msg.inPerson = true;
+  state.chats[id].push(msg);
   saveChat(id);
-  reply(id, wantPhoto);
+  reply(id, wantPhoto && !state.person[id]);
 }
 
 // Most models stream plain strings; some (e.g. Mistral) stream an array of
@@ -372,20 +421,23 @@ function textOf(content) {
 }
 
 const PHOTO_RE = /\[PHOTO:\s*([^\]]*)\]?/i;
-const visible = (t) => t.replace(/\[PHOTO:[^\]]*\]?/gi, "").replace(/\n{3,}/g, "\n\n").trim();
+const SCENE_RE = /\[SCENE:\s*([^\]]*)\]?/i;
+const visible = (t) => t.replace(/\[(?:PHOTO|SCENE):[^\]]*\]?/gi, "").replace(/\n{3,}/g, "\n\n").trim();
 
 async function reply(id, wantPhoto) {
   const c = state.characters.find((x) => x.id === id);
   state.error = null;
   state.busy[id] = "typing";
   refresh(id);
+  const inPerson = !!state.person[id];
   const msg = { id: uid(), role: "assistant", text: "", time: Date.now() };
+  if (inPerson) msg.inPerson = true;
   let raw = "", added = false;
   try {
     const r = await fetch("/api/reply", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ character: c, model: modelFor(c), messages: state.chats[id], wantPhoto, localTime: new Date().toString().slice(0, 24) }),
+      body: JSON.stringify({ character: c, model: modelFor(c), messages: state.chats[id], wantPhoto, inPerson, localTime: new Date().toString().slice(0, 24) }),
     });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Reply failed (${r.status})`);
     const reader = r.body.getReader(), dec = new TextDecoder();
@@ -411,16 +463,19 @@ async function reply(id, wantPhoto) {
         if (added) refresh(id);
       }
     }
-    const scene = PHOTO_RE.exec(raw)?.[1]?.trim();
+    const scene = inPerson ? "" : PHOTO_RE.exec(raw)?.[1]?.trim();
+    const view = inPerson ? SCENE_RE.exec(raw)?.[1]?.trim() : "";
     msg.text = visible(raw);
     msg.time = Date.now();
     if (scene) msg.photo = { scene };
+    if (view) msg.scene = view;
     if (!msg.text && !scene) throw new Error("No reply came back. Try again or pick another model.");
     if (!added) state.chats[id].push(msg);
     saveChat(id);
     state.busy[id] = false;
     refresh(id);
     if (scene) await makePhoto(id, msg);
+    if (inPerson) sceneTick(id, view);
   } catch (e) {
     if (added && !msg.text) state.chats[id] = state.chats[id].filter((m) => m !== msg);
     state.busy[id] = false;
@@ -445,6 +500,84 @@ async function makePhoto(id, msg) {
   refresh(id);
 }
 
+// ---------- in person ----------
+function applyMode() {
+  const id = state.current, p = state.person[id];
+  $("chat").classList.toggle("inperson", !!p);
+  $("stage").hidden = !p;
+  $("meetBtn").textContent = p ? "👋 Leave" : "🤝 Meet up";
+  $("meetBtn").title = p ? "Say goodbye and go back to texting" : "Meet up in person";
+  $("photoBtn").hidden = !!p;
+  $("input").placeholder = p ? "Say something… use *asterisks* for actions" : "Type a message";
+  if (p) showScene(p.sceneUrl);
+}
+
+function showScene(url) {
+  const stage = $("stage"), c = current();
+  const old = [...stage.querySelectorAll("img")];
+  if (url && old.at(-1)?.dataset.url === url) return;
+  $("stageWait").hidden = !!url;
+  const bgUrl = url || c?.avatar;
+  $("stageBg").style.backgroundImage = bgUrl ? `url("${bgUrl}")` : "none";
+  if (!url) { old.forEach((n) => n.remove()); return; }
+  const img = el("img", { alt: c?.name || "" });
+  img.dataset.url = url;
+  img.addEventListener("load", () => {
+    requestAnimationFrame(() => img.classList.add("show"));
+    setTimeout(() => old.forEach((n) => n.remove()), 1400);
+  });
+  img.addEventListener("click", () => { $("lightbox").querySelector("img").src = url; $("lightbox").showModal(); });
+  img.src = url;
+  stage.append(img);
+}
+
+function meet() {
+  const id = state.current, c = current();
+  if (!id || state.busy[id]) return;
+  if (state.person[id]) {
+    state.chats[id].push({ id: uid(), role: "event", text: `You and ${c.name} went your separate ways`, time: Date.now() });
+    state.person[id] = null;
+  } else {
+    state.chats[id].push({ id: uid(), role: "event", inPerson: true, text: `You met up with ${c.name} in person`, time: Date.now() });
+    state.person[id] = { active: true, sceneUrl: "", scene: "", since: 0 };
+  }
+  saveChat(id);
+  applyMode();
+  refresh(id);
+  if (state.person[id]) reply(id, false);
+}
+
+// After each in-person reply: refresh the background every SCENE_EVERY replies.
+function sceneTick(id, scene) {
+  const p = state.person[id];
+  if (!p) return;
+  if (scene) p.scene = scene;
+  p.since++;
+  saveChat(id);
+  if (!p.scene || state.sceneBusy[id] || (p.sceneUrl && p.since < SCENE_EVERY)) return;
+  updateScene(id, p);
+}
+
+async function updateScene(id, p) {
+  const c = state.characters.find((x) => x.id === id);
+  state.sceneBusy[id] = true;
+  if (id === state.current) updateStatus();
+  try {
+    const { url } = await api("/api/photo", { method: "POST", body: { character: c, scene: p.scene, inPerson: true } });
+    await new Promise((ok) => { const i = new Image(); i.onload = i.onerror = ok; i.src = url; });
+    if (state.person[id] === p) {
+      p.sceneUrl = url;
+      p.since = 0;
+      saveChat(id);
+      if (id === state.current) showScene(url);
+    }
+  } catch (e) {
+    console.error("scene failed", e);
+  }
+  state.sceneBusy[id] = false;
+  if (id === state.current) updateStatus();
+}
+
 function refresh(id) {
   renderList();
   if (id === state.current) { updateStatus(); renderMessages(); }
@@ -457,6 +590,7 @@ $("input").addEventListener("keydown", (e) => {
 });
 $("send").addEventListener("click", () => send());
 $("photoBtn").addEventListener("click", () => send(true));
+$("meetBtn").addEventListener("click", meet);
 $("back").addEventListener("click", () => { $("app").classList.remove("open"); state.current = null; renderList(); });
 $("who").addEventListener("click", () => openEditor(current()));
 $("chatAvatar").addEventListener("click", () => openEditor(current()));
@@ -482,6 +616,8 @@ $("menu").addEventListener("click", (e) => {
   }
   if (act === "clear" && confirm(`Delete all messages with ${current().name} and start over?`)) {
     state.chats[id] = [];
+    state.person[id] = null;
+    applyMode();
     const c = current();
     if (c.greeting?.trim()) state.chats[id].push({ id: uid(), role: "assistant", text: c.greeting.trim(), time: Date.now() });
     saveChat(id);
@@ -533,6 +669,8 @@ $("delChar").addEventListener("click", async () => {
   state.current = null;
   $("app").classList.remove("open");
   for (const n of ["chatbar", "messages", "composer"]) $(n).hidden = true;
+  $("chat").classList.remove("inperson");
+  $("stage").hidden = true;
   $("welcome").hidden = false;
   renderList();
 });
