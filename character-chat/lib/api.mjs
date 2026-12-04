@@ -82,6 +82,7 @@ function systemPrompt(c, settings, localTime, inPerson) {
   ];
   for (const [label, v] of fields) if (v && v.trim()) lines.push(`- ${label}: ${v.trim()}`);
   if (settings.userAbout?.trim()) lines.push("", `About ${settings.userName || "the user"}: ${settings.userAbout.trim()}`);
+  lines.push("", `What ${user} looks like: ${ME.appearance}.`);
   if (localTime) lines.push("", `Their local date and time right now: ${localTime}.`);
   if (inPerson) {
     lines.push(
@@ -114,6 +115,7 @@ function systemPrompt(c, settings, localTime, inPerson) {
     "- In the description say where you are, what you're doing and wearing, your pose and expression, the framing (selfie, mirror selfie, someone else took it…) and the lighting. Keep it consistent with the conversation: place, time of day, what you said you're wearing.",
     "- Don't describe your face or body there; your appearance is added automatically.",
     "- Send at most one photo per reply, and talk about it the way a person would when sending a pic.",
+    `- ${user} can be in a photo only when you're actually together, e.g. a selfie of the two of you. Then mention ${user} by name in the description (their appearance is added automatically); otherwise don't mention them.`,
   );
   return lines.join("\n");
 }
@@ -134,6 +136,12 @@ function historyMessages(messages) {
 }
 
 // ---------- photos ----------
+// The user's own look: their portrait is the face reference whenever they're in
+// a photo, and the description is shared with characters.
+const ME = {
+  photo: "https://media.pollinations.ai/20f7e263-1e5b-4e1f-93a5-89c764f7f5c6",
+  appearance: "man in his 40s with a shaved bald head, a short salt-and-pepper beard, blue-grey eyes and fair skin",
+};
 const IN_PERSON_STYLE = "Point-of-view photo at eye level from about a metre away, the camera at head height of someone standing or sitting with them, framed from the head down to the thighs, the person filling most of the frame";
 const DEFAULT_STYLE = "Candid photo, authentic and unposed";
 
@@ -158,20 +166,14 @@ function photoPrompt(c, scene, inPerson) {
 
 // In-person backgrounds use Seedream 5.5 Uncensored on Wiro when its keys are
 // set, with the character's profile picture as the reference for their face.
-const WIRO_MODEL = "https://api.wiro.ai/v1/Run/bytedance/seedream-5-5-uncensored/sync";
-async function wiroPhoto(wiro, prompt, faceUrl) {
+const WIRO_RUN = "https://api.wiro.ai/v1/Run";
+async function wiroRun(wiro, model, params) {
   const nonce = String(Date.now());
   const signature = createHmac("sha256", wiro.key).update(wiro.secret + nonce).digest("hex");
-  const r = await fetch(WIRO_MODEL, {
+  const r = await fetch(`${WIRO_RUN}/${model}/sync`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-api-key": wiro.key, "x-nonce": nonce, "x-signature": signature },
-    body: JSON.stringify({
-      prompt: faceUrl
-        ? `Use the person in the reference image: keep their face, hair and features exactly the same, as a brand-new photo, not the reference photo's pose, clothes or background. ${prompt}`
-        : prompt,
-      ...(faceUrl ? { inputImage: faceUrl } : {}),
-      resolution: "1.5k", aspectRatio: "9:16", outputFormat: "jpeg", watermark: "false",
-    }),
+    body: JSON.stringify({ outputFormat: "jpeg", watermark: "false", ...params }),
     signal: AbortSignal.timeout(40_000), // leave time for the fallback within Netlify's 60s limit
   });
   const j = await r.json().catch(() => ({}));
@@ -182,6 +184,52 @@ async function wiroPhoto(wiro, prompt, faceUrl) {
   }
   return url;
 }
+
+// Wiro first, retrying once if the one-task-at-a-time limit is hit; null on failure
+// so the caller can fall back to Pollinations (e.g. when credit runs out).
+async function tryWiro(wiro, model, params) {
+  if (!wiro?.key || !wiro?.secret) return null;
+  try {
+    return await wiroRun(wiro, model, params).catch(async (e) => {
+      if (!/concurrent/i.test(e.message)) throw e;
+      await new Promise((ok) => setTimeout(ok, 6000));
+      return wiroRun(wiro, model, params);
+    });
+  } catch (e) {
+    console.error("Wiro failed, using Pollinations:", e.message);
+    return null;
+  }
+}
+
+const KEEP_FACE = "keep their faces, hair and features exactly the same, as a brand-new photo, not the reference photos' poses, clothes or backgrounds.";
+
+// In-person background: Seedream 5.5 with the character's profile picture as the face.
+function wiroInPerson(wiro, c, prompt) {
+  const face = httpsUrl(c.avatar);
+  return tryWiro(wiro, "bytedance/seedream-5-5-uncensored", {
+    prompt: face ? `Use the person in the reference image: ${KEEP_FACE} ${prompt}` : prompt,
+    ...(face ? { inputImage: face } : {}),
+    resolution: "1.5k", aspectRatio: "9:16",
+  });
+}
+
+// A photo with both the character and the user, using both faces as references.
+function wiroTogether(wiro, c, userName, scene) {
+  const charFace = httpsUrl(c.avatar);
+  const refs = charFace ? [charFace, ME.photo] : [ME.photo];
+  const who = charFace
+    ? `The first reference image is ${c.name}; the second is ${userName}.`
+    : `The reference image is ${userName}.`;
+  const camera = /selfie/i.test(scene) ? REALISM_PHONE : REALISM_FILM;
+  return tryWiro(wiro, "bytedance/seedream-5-5-uncensored-advanced", {
+    prompt: `${who} Show both of them together and ${KEEP_FACE} ${scene.replace(/\.?$/, ".")} ` +
+      `${c.name} is an adult: ${c.appearance?.trim() || c.name}. ${userName}: ${ME.appearance}. ${REALISM_LIGHT} ${camera}`,
+    inputImage: refs,
+    width: 1152, height: 1536,
+  });
+}
+
+const httpsUrl = (u) => (typeof u === "string" && u.startsWith("https://") ? u : "");
 
 async function uploadMedia(auth, buf, contentType) {
   const r = await fetch(`${MEDIA}/upload`, {
@@ -385,22 +433,14 @@ export async function handleApi(req, { key, store, wiro }) {
       const scene = str(body.scene, 1000).trim();
       if (!scene) throw new HttpError(400, "scene is required");
       const size = body.inPerson ? { width: 768, height: 1344, inPerson: true } : body.square ? { width: 768, height: 768 } : undefined;
-      let url;
-      if (body.inPerson && wiro?.key && wiro?.secret) {
-        // Wiro first; if it fails (e.g. credit ran out), fall back to Pollinations.
-        const prompt = photoPrompt(c, scene, true);
-        const face = typeof c.avatar === "string" && c.avatar.startsWith("https://") ? c.avatar : "";
-        url = await wiroPhoto(wiro, prompt, face).catch(async (e) => {
-          // Low balances allow only one Wiro task at a time: wait briefly and retry once.
-          if (!/concurrent/i.test(e.message)) throw e;
-          await new Promise((ok) => setTimeout(ok, 6000));
-          return wiroPhoto(wiro, prompt, face);
-        }).catch((e) => {
-          console.error("Wiro failed, using Pollinations:", e.message);
-          return null;
-        });
-      }
-      url ||= await makePhoto(auth, c, scene, size);
+      // Does the photo include the user? Characters mention them by name when it does.
+      const userName = ((await store.get("settings")) || {}).userName?.trim() || "";
+      const withUser = !body.square && !body.inPerson && userName &&
+        new RegExp(`\\b${userName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(scene);
+      let url = null;
+      if (body.inPerson) url = await wiroInPerson(wiro, c, photoPrompt(c, scene, true));
+      else if (withUser) url = await wiroTogether(wiro, c, userName, scene);
+      url ||= await makePhoto(auth, c, withUser ? `${scene} With them: ${userName}, ${ME.appearance}.` : scene, size);
       // Keep chat and in-person photos in the character's gallery (not avatars).
       if (!body.square && validId(str(c.id, 64))) {
         const g = (await store.get(`gallery/${c.id}`)) || { items: [], hidden: [] };
