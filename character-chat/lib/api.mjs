@@ -245,7 +245,7 @@ export async function handleApi(req, { key, store }) {
         return json(200, c);
       }
       if (req.method === "DELETE") {
-        await Promise.all([store.del(`characters/${m[1]}`), store.del(`chats/${m[1]}`)]);
+        await Promise.all([store.del(`characters/${m[1]}`), store.del(`chats/${m[1]}`), store.del(`backups/${m[1]}`)]);
         return json(200, { ok: true });
       }
     }
@@ -254,8 +254,22 @@ export async function handleApi(req, { key, store }) {
     if (m) {
       if (!validId(m[1])) throw new HttpError(400, "Bad id");
       if (req.method === "GET") return json(200, (await store.get(`chats/${m[1]}`)) || { messages: [] });
+      if (req.method === "POST" && body.restore) {
+        const backup = await store.get(`backups/${m[1]}`);
+        if (!backup) throw new HttpError(404, "No earlier conversation saved");
+        const cur = await store.get(`chats/${m[1]}`);
+        await store.set(`chats/${m[1]}`, backup);
+        if (cur) await store.set(`backups/${m[1]}`, cur);
+        return json(200, backup);
+      }
       if (req.method === "PUT") {
         const chat = { messages: cleanMessages(body.messages), person: cleanPerson(body.person), updatedAt: Date.now() };
+        // Before a save that drops most of a conversation (e.g. "start over"),
+        // keep the old version as a backup so it can be restored.
+        const old = await store.get(`chats/${m[1]}`);
+        if (old?.messages?.length > 4 && chat.messages.length < old.messages.length / 2) {
+          await store.set(`backups/${m[1]}`, old);
+        }
         await store.set(`chats/${m[1]}`, chat);
         return json(200, { ok: true });
       }
