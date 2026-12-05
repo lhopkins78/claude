@@ -7,6 +7,8 @@ from their saved appearance plus a scene the model writes from the conversation.
 character, and the photo is regenerated from the conversation every two replies.
 In-person photos use Seedream 5.5 Uncensored on Wiro (profile picture as the face reference) when `WIRO_API_KEY` and
 `WIRO_API_SECRET` are set (local `.env`, Netlify env vars); otherwise Pollinations Z-Image.
+Characters also speak first: after 45-90s of quiet in person, 3-7 minutes when
+texting, or when you reopen a chat after 3+ hours away (at most 2 unanswered in a row).
 Every 10 messages (and after each meet-up) the character's memory, relationship and
 tendencies are updated from the conversation (`/api/learn`).
 

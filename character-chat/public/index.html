@@ -363,7 +363,7 @@ async function openChat(id) {
     state.chats[id].push({ id: uid(), role: "assistant", text: c.greeting.trim(), time: Date.now() });
     saveChat(id);
   }
-  if (state.current === id) { applyMode(); renderMessages(); $("input").focus(); }
+  if (state.current === id) { applyMode(); renderMessages(); $("input").focus(); maybeAwayMessage(id); }
 }
 
 function updateStatus() {
@@ -475,20 +475,22 @@ const PHOTO_RE = /\[PHOTO:\s*([^\]]*)\]?/i;
 const SCENE_RE = /\[SCENE:\s*([^\]]*)\]?/i;
 const visible = (t) => t.replace(/\[(?:PHOTO|SCENE):[^\]]*\]?/gi, "").replace(/\n{3,}/g, "\n\n").trim();
 
-async function reply(id, wantPhoto) {
+async function reply(id, wantPhoto, initiate = null) {
   const c = state.characters.find((x) => x.id === id);
+  clearTimeout(idleTimer);
   state.error = null;
   state.busy[id] = "typing";
   refresh(id);
   const inPerson = !!state.person[id];
   const msg = { id: uid(), role: "assistant", text: "", time: Date.now() };
   if (inPerson) msg.inPerson = true;
+  if (initiate) msg.initiated = true;
   let raw = "", added = false;
   try {
     const r = await fetch("/api/reply", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ character: c, model: modelFor(c), messages: state.chats[id], wantPhoto, inPerson, localTime: new Date().toString().slice(0, 24) }),
+      body: JSON.stringify({ character: c, model: modelFor(c), messages: state.chats[id], wantPhoto, inPerson, initiate: !!initiate, gap: initiate?.gap, localTime: new Date().toString().slice(0, 24) }),
     });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Reply failed (${r.status})`);
     const reader = r.body.getReader(), dec = new TextDecoder();
@@ -528,12 +530,58 @@ async function reply(id, wantPhoto) {
     if (scene) await makePhoto(id, msg);
     if (inPerson) sceneTick(id, view);
     maybeLearn(id);
+    armIdle(id);
   } catch (e) {
     if (added && !msg.text) state.chats[id] = state.chats[id].filter((m) => m !== msg);
     state.busy[id] = false;
-    state.error = { id, message: e.message, wantPhoto };
+    if (!initiate) state.error = { id, message: e.message, wantPhoto }; // an unprompted message failing stays silent
     refresh(id);
   }
+}
+
+// ---------- characters speak first ----------
+// If you go quiet while a chat is open, the character says something on their
+// own: after a short pause in person, a few minutes when texting. When you come
+// back after hours away, they've messaged you. At most 2 unanswered in a row.
+const IDLE_IN_PERSON = [45, 90], IDLE_TEXTING = [180, 420], AWAY_HOURS = 3, MAX_UNANSWERED = 2;
+let idleTimer = null;
+function unanswered(id) {
+  let n = 0;
+  for (const m of [...(state.chats[id] || [])].reverse()) {
+    if (m.role === "user") break;
+    if (m.role === "assistant" && m.initiated) n++;
+  }
+  return n;
+}
+function canInitiate(id) {
+  return id === state.current && !state.busy[id] && !document.hidden && !$("input").value.trim() &&
+    !document.querySelector("dialog[open]") && unanswered(id) < MAX_UNANSWERED && state.chats[id]?.length;
+}
+function armIdle(id) {
+  clearTimeout(idleTimer);
+  if (id !== state.current) return;
+  const [lo, hi] = state.person[id] ? IDLE_IN_PERSON : IDLE_TEXTING;
+  const secs = lo + Math.random() * (hi - lo);
+  idleTimer = setTimeout(() => initiate(id), secs * 1000);
+}
+function initiate(id) {
+  if (!canInitiate(id)) return armIdle(id);
+  const last = state.chats[id].at(-1)?.time || Date.now();
+  reply(id, false, { gap: fmtGap(Date.now() - last) });
+}
+function fmtGap(ms) {
+  const min = Math.round(ms / 60000);
+  if (min < 2) return "a minute";
+  if (min < 60) return `${min} minutes`;
+  const h = Math.round(min / 60);
+  return h < 24 ? `${h} hour${h > 1 ? "s" : ""}` : `${Math.round(h / 24)} day${h >= 48 ? "s" : ""}`;
+}
+// Coming back to a chat after a long time away: they've messaged you.
+function maybeAwayMessage(id) {
+  const last = state.chats[id]?.at(-1);
+  if (!last || state.person[id] || Date.now() - last.time < AWAY_HOURS * 3600e3) return armIdle(id);
+  if (!canInitiate(id)) return armIdle(id);
+  reply(id, false, { gap: fmtGap(Date.now() - last.time) });
 }
 
 async function makePhoto(id, msg) {
@@ -672,7 +720,10 @@ function refresh(id) {
 }
 
 function autosize() { const t = $("input"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 140) + "px"; }
-$("input").addEventListener("input", autosize);
+$("input").addEventListener("input", () => { autosize(); if (state.current) armIdle(state.current); });
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && state.current && !state.busy[state.current]) maybeAwayMessage(state.current);
+});
 $("input").addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey && !matchMedia("(max-width: 760px)").matches) { e.preventDefault(); send(); }
 });

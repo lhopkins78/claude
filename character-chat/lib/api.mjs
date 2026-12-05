@@ -274,6 +274,7 @@ function cleanMessages(list) {
     const out = { id: str(m.id, 64), role, time: Number(m.time) || Date.now() };
     if (m.text) out.text = str(m.text, 8000);
     if (m.inPerson) out.inPerson = true;
+    if (m.initiated) out.initiated = true;
     if (m.scene) out.scene = str(m.scene, 1000);
     if (m.photo && typeof m.photo === "object") {
       out.photo = { scene: str(m.photo.scene, 1000) };
@@ -416,6 +417,15 @@ export async function handleApi(req, { key, store, wiro }) {
         { role: "system", content: systemPrompt(c, settings, str(body.localTime, 100), inPerson) },
         ...historyMessages(Array.isArray(body.messages) ? body.messages : []),
       ];
+      if (body.initiate) {
+        // The character speaks first instead of waiting to be spoken to.
+        const user = settings.userName || "they";
+        const gap = str(body.gap, 60) || "a while";
+        messages.push({ role: "system", content: inPerson
+          ? `There's been a pause of ${gap} and ${user} hasn't said anything. Take the initiative: say or do something yourself — react to where you are, start a new topic, ask them something, tease them, suggest doing something or going somewhere. Don't remark on the silence unless it fits naturally.`
+          : `${user} hasn't messaged for ${gap}. Message them first on your own initiative, like a real person would: follow up on something you talked about, tell them what you're up to (a photo is fine if it fits), ask a question, or start something new. Don't complain that they've been quiet unless it really fits.` });
+        messages.push({ role: "system", content: "Say something new: don't repeat or rephrase anything from your previous messages, including questions they haven't answered yet." });
+      }
       if (body.wantPhoto && !inPerson) {
         messages.push({ role: "system", content: "They are asking you for a photo right now. Your reply must include exactly one [PHOTO: ...] line." });
       }
