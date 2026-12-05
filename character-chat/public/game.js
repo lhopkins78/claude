@@ -1,0 +1,314 @@
+// Auckland map mode: places to meet up, quests that unlock more of them,
+// shops for outfits and a bank account that pays for it all.
+// Uses the page's shared helpers (state, api, el, $, toast, openChat, meet, ...).
+
+const PLACES = [
+  { id: "ponsonby", name: "Ponsonby Road", emoji: "☕", lat: -36.8560, lng: 174.7445, cost: 15, about: "a busy café strip on Ponsonby Road, flat whites at a pavement table under the plane trees" },
+  { id: "viaduct", name: "Viaduct Harbour", emoji: "🍸", lat: -36.8430, lng: 174.7590, cost: 45, about: "a waterfront bar at the Viaduct, superyachts and harbour lights" },
+  { id: "britomart", name: "Britomart", emoji: "🍜", lat: -36.8445, lng: 174.7685, cost: 35, about: "a buzzing restaurant in the Britomart precinct, brick laneways and fairy lights" },
+  { id: "newmarket", name: "Newmarket", emoji: "🛍️", lat: -36.8700, lng: 174.7780, cost: 0, shop: "casual", about: "the shops and boutiques of Broadway in Newmarket" },
+  { id: "cornwall", name: "Cornwall Park", emoji: "🌳", lat: -36.8935, lng: 174.7840, cost: 20, about: "a picnic rug under the huge old trees of Cornwall Park, sheep grazing nearby, One Tree Hill rising behind" },
+  { id: "maungawhau", name: "Maungawhau / Mt Eden", emoji: "⛰️", lat: -36.8765, lng: 174.7640, cost: 0, about: "the summit of Maungawhau / Mt Eden beside the grassy crater, the whole city and harbour spread out below" },
+  { id: "missionbay", name: "Mission Bay", emoji: "🏖️", lat: -36.8475, lng: 174.8320, cost: 25, about: "the beach at Mission Bay, the fountain and pōhutukawa trees, Rangitoto across the water, ice creams from the kiosk" },
+  { id: "devonport", name: "Devonport", emoji: "⛴️", lat: -36.8300, lng: 174.7960, cost: 25, about: "Devonport after the ferry ride, its old villas and a walk up North Head" },
+  { id: "commercialbay", name: "Commercial Bay", emoji: "💎", lat: -36.8455, lng: 174.7660, cost: 0, shop: "luxury", about: "the designer boutiques of Commercial Bay" },
+  { id: "takapuna", name: "Takapuna Beach", emoji: "🌊", lat: -36.7875, lng: 174.7735, cost: 30, about: "Takapuna Beach on the North Shore, a beachfront café and Rangitoto on the horizon" },
+  { id: "domain", name: "Auckland Domain", emoji: "🏛️", lat: -36.8600, lng: 174.7775, cost: 15, about: "the Auckland Domain, the Wintergardens glasshouses and the museum on the hill" },
+  { id: "kroad", name: "Karangahape Road", emoji: "🎶", lat: -36.8590, lng: 174.7570, cost: 50, about: "a late night on K Road, a dim bar with live music and neon" },
+  { id: "skytower", name: "Sky Tower", emoji: "🗼", lat: -36.8485, lng: 174.7622, cost: 60, about: "the revolving restaurant at the top of the Sky Tower, the city lights far below" },
+  { id: "piha", name: "Piha", emoji: "🏄", lat: -36.9545, lng: 174.4695, cost: 40, about: "wild black-sand Piha beach on the west coast, Lion Rock and crashing surf" },
+  { id: "waiheke", name: "Waiheke Island", emoji: "🍷", lat: -36.7930, lng: 175.0860, cost: 150, about: "a vineyard terrace on Waiheke Island, wine tasting looking out over the Hauraki Gulf" },
+];
+
+const SHOP = {
+  casual: [
+    { id: "sundress", name: "Floral sundress", price: 85, wear: "a light floral sundress", for: "her" },
+    { id: "linen", name: "Linen shirt", price: 60, wear: "a relaxed white linen shirt" },
+    { id: "denim", name: "Denim jacket", price: 90, wear: "a faded denim jacket" },
+    { id: "knit", name: "Knit jumper", price: 75, wear: "a chunky cream knit jumper" },
+    { id: "swim", name: "Swimwear", price: 70, wear: "swimwear" },
+    { id: "active", name: "Activewear", price: 95, wear: "fitted black activewear" },
+  ],
+  luxury: [
+    { id: "slip", name: "Black silk slip dress", price: 220, wear: "a black silk slip dress", for: "her" },
+    { id: "suit", name: "Navy tailored suit", price: 450, wear: "a sharp navy tailored suit" },
+    { id: "cocktail", name: "Red cocktail dress", price: 240, wear: "a fitted red cocktail dress", for: "her" },
+    { id: "leather", name: "Leather jacket", price: 320, wear: "a black leather jacket" },
+    { id: "lingerie", name: "Silk lingerie set", price: 160, wear: "a silk lingerie set" },
+  ],
+};
+const ITEMS = Object.fromEntries(Object.values(SHOP).flat().map((x) => [x.id, x]));
+
+const QUESTS = [
+  { id: "firstdate", name: "First date", hint: "Meet up with someone", test: (s) => s.meetups >= 1, reward: 100, unlock: ["cornwall"] },
+  { id: "picnic", name: "Picnic in the park", hint: "Go to Cornwall Park", test: (s) => s.visits.cornwall, reward: 80, unlock: ["maungawhau"] },
+  { id: "summit", name: "Top of the city", hint: "Climb Maungawhau / Mt Eden", test: (s) => s.visits.maungawhau, reward: 100, unlock: ["missionbay", "devonport"] },
+  { id: "treat", name: "Treat them", hint: "Buy someone an outfit", test: (s) => s.gifts >= 1, reward: 50, unlock: ["commercialbay"] },
+  { id: "beach", name: "Beach day", hint: "Go to Mission Bay", test: (s) => s.visits.missionbay, reward: 120, unlock: ["takapuna", "domain"] },
+  { id: "selfie", name: "Say cheese", hint: "Get a photo of the two of you", test: (s) => s.selfies >= 1, reward: 80, unlock: ["kroad"] },
+  { id: "regulars", name: "Regulars", hint: "Meet up 5 times", test: (s) => s.meetups >= 5, reward: 150, unlock: ["skytower"] },
+  { id: "skyhigh", name: "Sky high", hint: "Dinner at the Sky Tower", test: (s) => s.visits.skytower, reward: 150, unlock: ["piha"] },
+  { id: "westcoast", name: "West coast", hint: "Road trip to Piha", test: (s) => s.visits.piha, reward: 200, unlock: ["waiheke"] },
+  { id: "island", name: "Island life", hint: "Take the ferry to Waiheke", test: (s) => s.visits.waiheke, reward: 300, unlock: [] },
+  { id: "chatter", name: "Chatterbox", hint: "Send 100 messages", test: (s) => s.messages >= 100, reward: 100, unlock: [] },
+  { id: "explorer", name: "Explorer", hint: "Visit 8 different places", test: (s) => Object.keys(s.visits).length >= 8, reward: 250, unlock: [] },
+];
+const UNLOCKED_BY = {};
+for (const q of QUESTS) for (const p of q.unlock) UNLOCKED_BY[p] = q;
+
+const PAYDAY = 60, PAYDAY_MAX_DAYS = 7, START_BALANCE = 300;
+const money = (n) => "$" + Math.round(n).toLocaleString();
+
+// ---------- state ----------
+let game = null, gameTimer = null;
+function freshGame() {
+  return {
+    balance: START_BALANCE, lastPay: Date.now(), unlocked: ["ponsonby", "viaduct", "britomart", "newmarket"], done: [],
+    stats: { meetups: 0, visits: {}, gifts: 0, messages: 0, selfies: 0 },
+    wardrobe: {}, outfit: {}, log: [{ text: "Opening balance", amount: START_BALANCE, time: Date.now() }],
+  };
+}
+async function loadGame() {
+  if (game) return game;
+  const g = await api("/api/game").catch(() => null);
+  game = g && g.stats ? g : freshGame();
+  game.stats.visits ||= {};
+  payday();
+  return game;
+}
+function saveGame() {
+  clearTimeout(gameTimer);
+  gameTimer = setTimeout(() => api("/api/game", { method: "PUT", body: game }).catch((e) => console.error("game save failed", e)), 400);
+}
+function txn(text, amount) {
+  game.balance += amount;
+  game.log.unshift({ text, amount, time: Date.now() });
+  game.log.length = Math.min(game.log.length, 100);
+  saveGame();
+  updateBalance();
+}
+function payday() {
+  const days = Math.floor((Date.now() - game.lastPay) / 864e5);
+  if (days < 1) return;
+  const n = Math.min(days, PAYDAY_MAX_DAYS);
+  game.lastPay += days * 864e5;
+  txn(n === 1 ? "Pay day" : `Pay day ×${n}`, n * PAYDAY);
+  toast(`💰 Pay day! +${money(n * PAYDAY)}`);
+}
+
+// Quests are checked whenever something counts towards one.
+function checkQuests() {
+  for (const q of QUESTS) {
+    if (game.done.includes(q.id) || !q.test(game.stats)) continue;
+    game.done.push(q.id);
+    for (const p of q.unlock) if (!game.unlocked.includes(p)) game.unlocked.push(p);
+    txn(`Quest: ${q.name}`, q.reward);
+    const names = q.unlock.map((p) => PLACES.find((x) => x.id === p).name);
+    toast(`🏆 ${q.name} complete! +${money(q.reward)}${names.length ? ` · Unlocked ${names.join(", ")}` : ""}`);
+  }
+  saveGame();
+  if (map) drawMarkers();
+}
+// Called by the chat page: "message", "selfie".
+async function gameEvent(kind) {
+  if (!game) await loadGame().catch(() => null);
+  if (!game) return;
+  if (kind === "message") game.stats.messages++;
+  if (kind === "selfie") game.stats.selfies++;
+  checkQuests();
+}
+
+// What reply() sends so they know where you are and what you're wearing.
+function placeCtx(placeId) {
+  const p = PLACES.find((x) => x.id === placeId);
+  return p ? { name: p.name, about: p.about } : null;
+}
+function outfitText(who) {
+  return (game && ITEMS[game.outfit?.[who]]?.wear) || "";
+}
+
+// ---------- map ----------
+let map = null, layer = null, mapWith = null;
+async function openMap(withId) {
+  await loadGame();
+  mapWith = withId || mapWith || state.current || state.characters[0]?.id || null;
+  $("mapView").hidden = false;
+  fillWith();
+  updateBalance();
+  if (!window.L) {
+    $("mapEl").replaceChildren(el("div", { class: "note" }, "The map couldn't load — check your connection."));
+    return;
+  }
+  if (!map) {
+    map = L.map("mapEl", { zoomControl: false }).setView([-36.862, 174.77], 12);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 18, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    }).addTo(map);
+    L.control.zoom({ position: "bottomright" }).addTo(map);
+    layer = L.layerGroup().addTo(map);
+  }
+  setTimeout(() => map.invalidateSize(), 50);
+  drawMarkers();
+}
+function closeMap() { $("mapView").hidden = true; }
+function fillWith() {
+  const s = $("mapWith");
+  s.replaceChildren(...state.characters.map((c) => el("option", { value: c.id }, c.name)));
+  if (mapWith) s.value = mapWith;
+}
+function updateBalance() {
+  if (game) for (const n of document.querySelectorAll(".balance")) n.textContent = money(game.balance);
+}
+function drawMarkers() {
+  if (!map) return;
+  layer.clearLayers();
+  for (const p of PLACES) {
+    const open = game.unlocked.includes(p.id), here = mapWith && state.person[mapWith]?.place === p.id;
+    const icon = L.divIcon({ className: "pin" + (open ? "" : " locked") + (here ? " here" : ""), html: `<span>${open ? p.emoji : "🔒"}</span>`, iconSize: [40, 40], iconAnchor: [20, 20] });
+    L.marker([p.lat, p.lng], { icon, title: p.name }).addTo(layer).bindPopup(() => popupFor(p), { minWidth: 220 });
+  }
+}
+function popupFor(p) {
+  const c = state.characters.find((x) => x.id === mapWith);
+  const box = el("div", { class: "pop" }, el("b", {}, `${p.emoji} ${p.name}`));
+  if (!game.unlocked.includes(p.id)) {
+    const q = UNLOCKED_BY[p.id];
+    box.append(el("p", {}, "🔒 Locked"), el("p", { class: "muted" }, q ? `Quest “${q.name}”: ${q.hint}` : ""));
+    return box;
+  }
+  box.append(el("p", { class: "muted" }, p.about[0].toUpperCase() + p.about.slice(1)));
+  if (p.shop) {
+    box.append(el("button", { class: "btn", onclick: () => openShop(p.shop) }, "Go shopping"));
+    return box;
+  }
+  if (!c) return box.append(el("p", {}, "Create a character first.")), box;
+  const together = !!state.person[c.id];
+  const label = together ? `Head here with ${c.name}` : `Meet ${c.name} here`;
+  box.append(el("button", { class: "btn", onclick: () => goTo(p, c) }, `${label} · ${p.cost ? money(p.cost) : "free"}`));
+  return box;
+}
+async function goTo(p, c) {
+  if (state.busy[c.id]) return toast(`${c.name} is busy typing…`);
+  if (game.balance < p.cost) return toast(`Not enough money (${money(game.balance)}). Complete quests or wait for pay day.`);
+  if (p.cost) txn(`${p.name} with ${c.name}`, -p.cost);
+  const fresh = !state.person[c.id];
+  game.stats.visits[p.id] = (game.stats.visits[p.id] || 0) + 1;
+  if (fresh) game.stats.meetups++;
+  checkQuests();
+  closeMap();
+  if (state.current !== c.id || !state.chats[c.id]) await openChat(c.id);
+  if (!state.chats[c.id]) return;
+  meet(p.id);
+}
+// A meet-up without a place (the 🤝 button's "they pick" option).
+async function meetAnywhere() {
+  const c = state.characters.find((x) => x.id === mapWith);
+  if (!c) return;
+  closeMap();
+  if (state.current !== c.id || !state.chats[c.id]) await openChat(c.id);
+  if (!state.chats[c.id] || state.person[c.id]) return;
+  game.stats.meetups++;
+  checkQuests();
+  meet("");
+}
+
+// ---------- quests, bank ----------
+function openQuests() {
+  const box = $("questList");
+  box.replaceChildren(...QUESTS.map((q) => {
+    const done = game.done.includes(q.id);
+    const places = q.unlock.map((p) => PLACES.find((x) => x.id === p)).map((p) => `${p.emoji} ${p.name}`).join(", ");
+    return el("div", { class: "quest" + (done ? " done" : "") },
+      el("div", { class: "qi" }, done ? "✅" : "⬜"),
+      el("div", {}, el("b", {}, q.name), el("div", { class: "muted" }, q.hint),
+        el("div", { class: "muted" }, `Reward ${money(q.reward)}${places ? ` · unlocks ${places}` : ""}`)));
+  }));
+  $("questsDlg").showModal();
+}
+function openBank() {
+  const next = game.lastPay + 864e5;
+  $("bankInfo").textContent = `Pay day: +${money(PAYDAY)} every day (next ${new Date(next).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}). Quests pay bonuses.`;
+  $("bankLog").replaceChildren(...game.log.map((t) => el("div", { class: "txn" },
+    el("div", {}, el("div", {}, t.text), el("div", { class: "muted" }, new Date(t.time).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }))),
+    el("div", { class: t.amount < 0 ? "neg" : "pos" }, (t.amount < 0 ? "−" : "+") + money(Math.abs(t.amount))))));
+  $("bankDlg").showModal();
+}
+
+// ---------- shops & wardrobe ----------
+let shopKind = "casual";
+function people() {
+  return [...state.characters.map((c) => ({ id: c.id, name: c.name })), { id: "me", name: "Me" }];
+}
+function openShop(kind) {
+  shopKind = kind;
+  $("shopTitle").textContent = kind === "luxury" ? "💎 Commercial Bay" : "🛍️ Newmarket";
+  const s = $("shopFor");
+  s.replaceChildren(...people().map((p) => el("option", { value: p.id }, p.name)));
+  s.value = mapWith && state.characters.some((c) => c.id === mapWith) ? mapWith : people()[0].id;
+  renderShop();
+  $("shopDlg").showModal();
+}
+function renderShop() {
+  const who = $("shopFor").value;
+  const owned = game.wardrobe[who] || [];
+  $("shopItems").replaceChildren(...SHOP[shopKind].map((it) => {
+    const has = owned.includes(it.id), wearing = game.outfit[who] === it.id;
+    return el("div", { class: "shopitem" },
+      el("div", {}, el("b", {}, it.name), el("div", { class: "muted" }, has ? (wearing ? "Wearing" : "Owned") : money(it.price))),
+      has ? el("button", { class: "btn ghost", onclick: () => wear(who, wearing ? "" : it.id) }, wearing ? "Take off" : "Wear")
+        : el("button", { class: "btn", onclick: () => buy(who, it) }, "Buy"));
+  }));
+  updateBalance();
+}
+async function buy(who, it) {
+  if (game.balance < it.price) return toast(`Not enough money for ${it.name} (${money(game.balance)}).`);
+  const name = people().find((p) => p.id === who)?.name;
+  txn(`${it.name} for ${who === "me" ? "you" : name}`, -it.price);
+  (game.wardrobe[who] ||= []).push(it.id);
+  if (who !== "me") game.stats.gifts++;
+  checkQuests();
+  wear(who, it.id, true);
+}
+// Tell the character about it so the conversation knows.
+async function wear(who, itemId, bought = false) {
+  if (itemId) game.outfit[who] = itemId; else delete game.outfit[who];
+  saveGame();
+  renderShop();
+  const it = ITEMS[itemId];
+  if (!it) return;
+  if (who === "me") return toast(`You're now wearing ${it.wear}`);
+  const c = state.characters.find((x) => x.id === who);
+  if (!state.chats[who]) {
+    try { const chat = await api(`/api/chats/${who}`); state.chats[who] = chat.messages || []; state.person[who] = chat.person || null; } catch { return; }
+  }
+  state.chats[who].push({ id: uid(), role: "event", inPerson: !!state.person[who] || undefined, time: Date.now(),
+    text: bought ? `You bought ${c.name} ${it.wear}, and they're wearing it` : `${c.name} changed into ${it.wear}` });
+  saveChat(who);
+  refresh(who);
+  toast(bought ? `🎁 Bought ${it.name} for ${c.name}` : `${c.name} is wearing ${it.wear}`);
+}
+function openWardrobe() {
+  openShop(shopKind);
+  $("shopTitle").textContent = "👗 Wardrobe";
+  const who = $("shopFor").value;
+  renderWardrobe(who);
+}
+function renderWardrobe() {
+  const who = $("shopFor").value, owned = game.wardrobe[who] || [];
+  $("shopItems").replaceChildren(...(owned.length ? owned.map((id) => {
+    const it = ITEMS[id], wearing = game.outfit[who] === id;
+    return el("div", { class: "shopitem" }, el("div", {}, el("b", {}, it.name), el("div", { class: "muted" }, wearing ? "Wearing" : "Owned")),
+      el("button", { class: "btn ghost", onclick: () => { wear(who, wearing ? "" : id); renderWardrobe(); } }, wearing ? "Take off" : "Wear"));
+  }) : [el("p", { class: "muted" }, "Nothing here yet — buy clothes at Newmarket or Commercial Bay.")]));
+}
+
+// ---------- wiring ----------
+$("mapBtn").addEventListener("click", () => openMap());
+$("mapClose").addEventListener("click", closeMap);
+$("mapWith").addEventListener("change", (e) => { mapWith = e.target.value; drawMarkers(); map?.closePopup(); });
+$("mapAnywhere").addEventListener("click", meetAnywhere);
+$("questsBtn").addEventListener("click", openQuests);
+$("bankBtn").addEventListener("click", openBank);
+$("wardrobeBtn").addEventListener("click", openWardrobe);
+$("shopFor").addEventListener("change", () => ($("shopTitle").textContent === "👗 Wardrobe" ? renderWardrobe() : renderShop()));
+loadGame().catch(() => {});

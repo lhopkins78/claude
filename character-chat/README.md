@@ -32,3 +32,10 @@ npm start              # http://localhost:3000
 
 Netlify project `character-chat`, deployed from this folder. Set `POLLINATIONS_KEY` in the
 project's environment variables.
+
+## Voice notes, map mode and the bank
+
+- **Voice notes:** while texting, characters sometimes send a voice note (ElevenLabs speech through Pollinations, `/api/voice`). Choose each character's voice in their profile. When you meet in person, 🔊 reads their replies aloud.
+- **Chat photos** use the character's avatar as a face reference on Wiro when the keys are set.
+- **Gallery slideshow:** tap ▶ Slideshow in a character's gallery.
+- **Map of Auckland** (🗺️, or 🤝 Meet up): meet characters at places, which costs money from your bank account. Quests unlock more places and pay bonuses. Pay day adds $60 a day. Newmarket and Commercial Bay sell outfits for characters or for you, and characters know what they and you are wearing. All of this is saved in one `game` document (`/api/game`), and the rules are in `public/game.js`.

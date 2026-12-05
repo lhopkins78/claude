@@ -61,7 +61,7 @@ async function textModels(auth) {
 }
 
 // ---------- prompts ----------
-function systemPrompt(c, settings, localTime, inPerson) {
+function systemPrompt(c, settings, localTime, inPerson, ctx = {}) {
   const user = settings.userName || "the user";
   const lines = [
     inPerson
@@ -84,6 +84,10 @@ function systemPrompt(c, settings, localTime, inPerson) {
   if (settings.userAbout?.trim()) lines.push("", `About ${settings.userName || "the user"}: ${settings.userAbout.trim()}`);
   lines.push("", `What ${user} looks like: ${ME.appearance}.`);
   if (localTime) lines.push("", `Their local date and time right now: ${localTime}.`);
+  lines.push("", "You both live in Auckland, New Zealand.");
+  if (ctx.outfit) lines.push(`${user} bought you this outfit and you're wearing it these days: ${ctx.outfit}.`);
+  if (inPerson && ctx.place) lines.push(`Right now you're together at ${ctx.place.name}: ${ctx.place.about}`);
+  if (ctx.myOutfit) lines.push(`${user} is wearing: ${ctx.myOutfit}.`);
   if (inPerson) {
     lines.push(
       "",
@@ -116,6 +120,10 @@ function systemPrompt(c, settings, localTime, inPerson) {
     "- Don't describe your face or body there; your appearance is added automatically.",
     "- Send at most one photo per reply, and talk about it the way a person would when sending a pic.",
     `- ${user} can be in a photo only when you're actually together, e.g. a selfie of the two of you. Then mention ${user} by name in the description (their appearance is added automatically); otherwise don't mention them.`,
+    "",
+    "Voice notes:",
+    "- Now and then, when it suits the moment (you're out, excited, busy, being playful, or they ask), send a voice note instead of typing: start the reply with [VOICE] and write exactly what you say out loud, no emoji.",
+    "- You can add cues in square brackets like [laughs], [sighs] or [whispers]. Keep voice notes under about 40 words, and don't send them every time.",
   );
   return lines.join("\n");
 }
@@ -126,7 +134,7 @@ function historyMessages(messages) {
     if (m.role === "event" && m.text) return [{ role: "system", content: `(${str(m.text, 300)})` }];
     if (m.role === "assistant") {
       const parts = [];
-      if (m.text) parts.push(str(m.text, 8000));
+      if (m.text) parts.push((m.voice ? "[VOICE] " : "") + str(m.text, 8000));
       if (m.photo?.scene) parts.push(`[PHOTO: ${str(m.photo.scene, 1000)}]`);
       if (m.scene) parts.push(`[SCENE: ${str(m.scene, 1000)}]`);
       return parts.length ? [{ role: "assistant", content: parts.join("\n") }] : [];
@@ -134,6 +142,11 @@ function historyMessages(messages) {
     return [];
   });
 }
+
+// ---------- voices ----------
+const VOICE_MODEL = "elevenlabs/eleven-v4-turbo";
+const VOICES = ["rachel", "domi", "bella", "elli", "charlotte", "dorothy", "sarah", "emily", "lily", "matilda",
+  "adam", "antoni", "arnold", "josh", "sam", "daniel", "charlie", "james", "fin", "callum", "liam", "george", "brian", "bill"];
 
 // ---------- photos ----------
 // The user's own look: their portrait is the face reference whenever they're in
@@ -214,7 +227,7 @@ function wiroInPerson(wiro, c, prompt) {
 }
 
 // A photo with both the character and the user, using both faces as references.
-function wiroTogether(wiro, c, userName, scene) {
+function wiroTogether(wiro, c, userName, scene, myOutfit) {
   const charFace = httpsUrl(c.avatar);
   const refs = charFace ? [charFace, ME.photo] : [ME.photo];
   const who = charFace
@@ -223,9 +236,19 @@ function wiroTogether(wiro, c, userName, scene) {
   const camera = /selfie/i.test(scene) ? REALISM_PHONE : REALISM_FILM;
   return tryWiro(wiro, "bytedance/seedream-5-5-uncensored-advanced", {
     prompt: `${who} Show both of them together and ${KEEP_FACE} ${scene.replace(/\.?$/, ".")} ` +
-      `${c.name} is an adult: ${c.appearance?.trim() || c.name}. ${userName}: ${ME.appearance}. ${REALISM_LIGHT} ${camera}`,
+      `${c.name} is an adult: ${c.appearance?.trim() || c.name}. ${userName}: ${ME.appearance}${myOutfit ? `, wearing ${myOutfit}` : ""}. ${REALISM_LIGHT} ${camera}`,
     inputImage: refs,
     width: 1152, height: 1536,
+  });
+}
+
+// A chat photo of the character alone: Seedream 5.5 with their profile picture as the face.
+function wiroSolo(wiro, c, prompt) {
+  const face = httpsUrl(c.avatar);
+  if (!face) return null; // nothing to lock the face to: Pollinations is as good
+  return tryWiro(wiro, "bytedance/seedream-5-5-uncensored", {
+    prompt: `Use the person in the reference image: ${KEEP_FACE} ${prompt}`,
+    inputImage: face, resolution: "1.5k", aspectRatio: "3:4",
   });
 }
 
@@ -254,7 +277,7 @@ async function makePhoto(auth, c, scene, { width = 768, height = 1024, inPerson 
 // ---------- characters ----------
 const CHARACTER_FIELDS = {
   name: 80, avatar: 500, bio: 2000, appearance: 2000, personality: 3000, tendencies: 3000,
-  backstory: 4000, relationship: 1000, style: 1500, memory: 4000, photoStyle: 500, greeting: 1000, model: 200,
+  backstory: 4000, relationship: 1000, style: 1500, memory: 4000, photoStyle: 500, greeting: 1000, model: 200, voice: 40,
 };
 function cleanCharacter(id, body) {
   const c = { id };
@@ -275,6 +298,11 @@ function cleanMessages(list) {
     if (m.text) out.text = str(m.text, 8000);
     if (m.inPerson) out.inPerson = true;
     if (m.initiated) out.initiated = true;
+    if (m.voice && typeof m.voice === "object") {
+      out.voice = {};
+      if (typeof m.voice.url === "string" && m.voice.url.startsWith("https://")) out.voice.url = m.voice.url;
+      if (m.voice.error) out.voice.error = str(m.voice.error, 300);
+    }
     if (m.scene) out.scene = str(m.scene, 1000);
     if (m.photo && typeof m.photo === "object") {
       out.photo = { scene: str(m.photo.scene, 1000) };
@@ -293,6 +321,7 @@ function cleanPerson(p) {
     sceneUrl: typeof p.sceneUrl === "string" && p.sceneUrl.startsWith("https://") ? p.sceneUrl : "",
     scene: str(p.scene, 1000),
     since: Math.max(0, Math.min(99, Number(p.since) || 0)),
+    place: str(p.place, 40),
   };
 }
 
@@ -413,8 +442,12 @@ export async function handleApi(req, { key, store, wiro }) {
       const settings = (await store.get("settings")) || {};
       const model = str(body.model, 200) || c.model || settings.defaultModel || "mistralai/mistral-large-4";
       const inPerson = !!body.inPerson;
+      const ctx = {
+        place: body.place?.name ? { name: str(body.place.name, 100), about: str(body.place.about, 500) } : null,
+        outfit: str(body.outfit, 300), myOutfit: str(body.myOutfit, 300),
+      };
       const messages = [
-        { role: "system", content: systemPrompt(c, settings, str(body.localTime, 100), inPerson) },
+        { role: "system", content: systemPrompt(c, settings, str(body.localTime, 100), inPerson, ctx) },
         ...historyMessages(Array.isArray(body.messages) ? body.messages : []),
       ];
       if (body.initiate) {
@@ -449,7 +482,8 @@ export async function handleApi(req, { key, store, wiro }) {
         new RegExp(`\\b${userName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(scene);
       let url = null;
       if (body.inPerson) url = await wiroInPerson(wiro, c, photoPrompt(c, scene, true));
-      else if (withUser) url = await wiroTogether(wiro, c, userName, scene);
+      else if (withUser) url = await wiroTogether(wiro, c, userName, scene, str(body.myOutfit, 300));
+      else if (!body.square) url = await wiroSolo(wiro, c, photoPrompt(c, scene, false));
       url ||= await makePhoto(auth, c, withUser ? `${scene} With them: ${userName}, ${ME.appearance}.` : scene, size);
       // Keep chat and in-person photos in the character's gallery (not avatars).
       if (!body.square && validId(str(c.id, 64))) {
@@ -457,7 +491,32 @@ export async function handleApi(req, { key, store, wiro }) {
         g.items.push({ url, scene, inPerson: !!body.inPerson, time: Date.now() });
         await store.set(`gallery/${c.id}`, g);
       }
-      return json(200, { url });
+      return json(200, { url, withUser: !!withUser });
+    }
+
+    // A voice note: ElevenLabs speech via Pollinations, stored on the media host.
+    if (req.method === "POST" && pathname === "/api/voice") {
+      const text = str(body.text, 1500).trim();
+      if (!text) throw new HttpError(400, "text is required");
+      const voice = VOICES.includes(body.voice) ? body.voice : "sarah";
+      const r = await fetch(`${GEN}/v1/audio/speech`, {
+        method: "POST",
+        headers: { ...auth, "Content-Type": "application/json" },
+        body: JSON.stringify({ model: VOICE_MODEL, voice, input: text }),
+      });
+      if (!r.ok) throw await upstreamError(r);
+      return json(200, { url: await uploadMedia(auth, Buffer.from(await r.arrayBuffer()), "audio/mpeg") });
+    }
+
+    // Game state (map, quests, bank, wardrobe): kept as one document, logic lives in the page.
+    if (pathname === "/api/game") {
+      if (req.method === "GET") return json(200, (await store.get("game")) || {});
+      if (req.method === "PUT") {
+        const g = body && typeof body === "object" ? body : {};
+        if (JSON.stringify(g).length > 200_000) throw new HttpError(413, "Game state too large");
+        await store.set("game", g);
+        return json(200, { ok: true });
+      }
     }
 
     // A character's photos: everything saved to the gallery, plus any photos

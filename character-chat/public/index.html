@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Character Chat</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
   :root {
     --wall: #efeae2; --panel: #ffffff; --head: #f0f2f5; --out: #d9fdd3; --in: #ffffff;
@@ -120,6 +121,40 @@
   #viewer .cap { color: var(--muted); font-size: 13px; margin: 0 0 6px; text-align: left; }
   .toast { position: fixed; left: 50%; top: 70px; transform: translateX(-50%); background: var(--head); color: var(--text); padding: 8px 14px; border-radius: 18px; box-shadow: 0 4px 16px rgba(0,0,0,.25); font-size: 13px; z-index: 20; max-width: calc(100vw - 32px); text-align: center; transition: opacity .6s; }
   .toast.gone { opacity: 0; }
+  .bubble.voice { min-width: 250px; }
+  .bubble.voice audio { width: 100%; height: 40px; display: block; }
+  .bubble.voice details { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .bubble.voice summary { cursor: pointer; }
+  .vpending { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; padding: 6px 2px; }
+  .spin.small { width: 16px; height: 16px; border-width: 2px; margin: 0; }
+  #chat.inperson .bubble.voice details { color: rgba(255,255,255,.75); }
+  .filters .spacer { flex: 1; }
+  #slides { position: fixed; inset: 0; z-index: 50; background: #000; }
+  #slides img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity 1.2s ease; }
+  #slides img.show { opacity: 1; }
+  #slideCap { position: absolute; left: 0; right: 0; bottom: calc(16px + env(safe-area-inset-bottom)); text-align: center; color: rgba(255,255,255,.75); font-size: 13px; z-index: 1; text-shadow: 0 1px 3px #000; }
+  #slidePause { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #fff; background: rgba(0,0,0,.5); padding: 8px 14px; border-radius: 18px; z-index: 1; }
+  #slideClose { position: absolute; right: 12px; top: calc(12px + env(safe-area-inset-top)); color: #fff; z-index: 2; font-size: 20px; }
+  #mapView { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; background: var(--panel); }
+  #mapView[hidden] { display: none; }
+  .mapbar .spacer { flex: 1; }
+  .mapbar select { max-width: 45vw; }
+  #mapEl { flex: 1; min-height: 0; }
+  .mapdock { position: absolute; left: 0; right: 0; bottom: calc(18px + env(safe-area-inset-bottom)); display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; z-index: 500; pointer-events: none; padding: 0 60px 0 12px; }
+  .mapdock .pill, .mapbar .pill { pointer-events: auto; background: var(--panel); color: var(--text); border: 1px solid var(--line); box-shadow: var(--shadow); }
+  .pin { display: grid; place-items: center; }
+  .pin span { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.35); font-size: 21px; border: 2px solid var(--accent); }
+  .pin.locked span { background: #ddd; border-color: #999; font-size: 16px; filter: grayscale(1); opacity: .85; }
+  .pin.here span { border-color: #e91e63; box-shadow: 0 0 0 4px rgba(233,30,99,.35); }
+  .pop p { margin: 6px 0; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .leaflet-popup-content .muted { color: #667781; }
+  .quest, .shopitem, .txn { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .shopitem > div:first-child, .txn > div:first-child { flex: 1; }
+  .quest.done b { text-decoration: line-through; opacity: .7; }
+  .qi { font-size: 20px; }
+  .txn .pos { color: var(--accent); font-weight: 600; } .txn .neg { font-weight: 600; }
+  #shopFor { margin-bottom: 6px; }
   #lightbox { width: auto; max-width: 96vw; background: transparent; }
   /* in person */
   .pill { border: 1px solid var(--line); background: var(--panel); color: var(--accent); border-radius: 18px; padding: 6px 12px; font-size: 13px; font-weight: 600; flex: none; white-space: nowrap; }
@@ -157,6 +192,7 @@
   <aside id="sidebar">
     <div class="bar">
       <h1>Chats</h1>
+      <button class="iconbtn" id="mapBtn" title="Map of Auckland">🗺️</button>
       <button class="iconbtn" id="settingsBtn" title="Settings"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3h-4l-.4 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1L11 21h4l.4-2.7c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5L19.4 13ZM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z" transform="translate(-1 0)"/></svg></button>
       <button class="iconbtn" id="newBtn" title="New character"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2Z"/></svg></button>
     </div>
@@ -173,6 +209,7 @@
       <button class="iconbtn" id="back" title="Back"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20v-2Z"/></svg></button>
       <div class="avatar" id="chatAvatar"></div>
       <div class="who" id="who" title="Edit profile"><div class="name" id="chatName"></div><div class="status" id="chatStatus"></div></div>
+      <button class="iconbtn" id="speakBtn" hidden></button>
       <button class="pill" id="meetBtn" title="Meet up in person">🤝 Meet up</button>
       <select id="modelsel" title="Language model for this character"></select>
       <button class="iconbtn" id="galleryBtn" title="Photo gallery"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M22 16V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2Zm-11-4 2 2.7 3-3.7 4 5H8l3-4ZM2 6v14a2 2 0 0 0 2 2h14v-2H4V6H2Z"/></svg></button>
@@ -216,6 +253,8 @@
       <label for="f-photoStyle">Photo style <span class="hint">optional</span></label><input id="f-photoStyle" name="photoStyle" placeholder="Candid photo, authentic and unposed (skin texture and film look are always added)">
       <label for="f-greeting">First message <span class="hint">optional, they send it when you first open the chat</span></label><input id="f-greeting" name="greeting">
       <label for="f-memory">Things they remember <span class="hint">updated automatically as you chat; you can edit it too</span></label><textarea id="f-memory" name="memory"></textarea>
+      <label for="f-voice">Voice <span class="hint">for voice notes and when you meet</span></label>
+      <div style="display:flex;gap:8px"><select id="f-voice" name="voice"></select><button type="button" class="btn ghost" id="voiceTry">▶ Hear</button></div>
       <label for="f-model">Language model</label><select id="f-model" name="model"></select>
     </div>
     <footer>
@@ -244,7 +283,7 @@
     <header id="galleryTitle">Photos</header>
     <div class="body">
       <div id="galleryGrid">
-        <div class="filters"><button type="button" data-f="all" class="on">All</button><button type="button" data-f="chat">📷 Sent in chat</button><button type="button" data-f="person">🤝 In person</button></div>
+        <div class="filters"><button type="button" data-f="all" class="on">All</button><button type="button" data-f="chat">📷 Sent in chat</button><button type="button" data-f="person">🤝 In person</button><span class="spacer"></span><button type="button" id="slideBtn">▶ Slideshow</button></div>
         <div class="grid" id="grid"></div>
       </div>
       <div id="viewer" hidden><img alt=""><p class="cap" id="viewerCap"></p></div>
@@ -259,7 +298,30 @@
   </form>
 </dialog>
 
+<div id="slides" hidden><div id="slideCap"></div><div id="slidePause" hidden>❚❚ Paused · tap to play</div><button id="slideClose" class="iconbtn" title="Close">✕</button></div>
+
 <dialog id="lightbox"><img alt=""></dialog>
+
+<div id="mapView" hidden>
+  <div class="bar mapbar">
+    <button class="iconbtn" id="mapClose" title="Back">←</button>
+    <select id="mapWith" title="Who you're going with"></select>
+    <span class="spacer"></span>
+    <button class="pill" id="bankBtn" title="Bank account">🏦 <span class="balance"></span></button>
+  </div>
+  <div id="mapEl"></div>
+  <div class="mapdock">
+    <button class="pill" id="questsBtn">🏆 Quests</button>
+    <button class="pill" id="wardrobeBtn">👗 Wardrobe</button>
+    <button class="pill" id="mapAnywhere">🤝 Just meet up</button>
+  </div>
+</div>
+
+<dialog id="questsDlg"><form method="dialog"><header>🏆 Quests</header><div class="body" id="questList"></div><footer><button class="btn">Close</button></footer></form></dialog>
+<dialog id="bankDlg"><form method="dialog"><header>🏦 Bank · <span class="balance"></span></header><div class="body"><p class="muted" id="bankInfo"></p><div id="bankLog"></div></div><footer><button class="btn">Close</button></footer></form></dialog>
+<dialog id="shopDlg"><form method="dialog"><header><span id="shopTitle"></span> · <span class="balance"></span></header>
+  <div class="body"><label for="shopFor">For</label><select id="shopFor"></select><div id="shopItems"></div></div>
+  <footer><button class="btn">Done</button></footer></form></dialog>
 
 <script>
 const $ = (id) => document.getElementById(id);
@@ -326,7 +388,7 @@ function renderList() {
   for (const c of state.characters) {
     const msgs = state.chats[c.id];
     const last = msgs ? msgs.at(-1) : c.last;
-    const snip = state.busy[c.id] ? "typing…" : last ? (last.text?.split(/\n\s*\n/).at(-1) || (last.photo ? "📷 Photo" : "")) : (c.bio || "");
+    const snip = state.busy[c.id] ? "typing…" : last ? (last.voice ? "🎤 Voice note" : last.text?.split(/\n\s*\n/).at(-1) || (last.photo ? "📷 Photo" : "")) : (c.bio || "");
     list.append(el("button", { class: "item" + (c.id === state.current ? " sel" : ""), onclick: () => openChat(c.id) },
       avatarEl(c),
       el("div", { class: "meta" },
@@ -392,8 +454,9 @@ function renderMessages() {
     if (day !== lastDay && !inPerson) { box.append(el("div", { class: "day" }, day)); lastDay = day; lastRole = null; }
     if (m.role === "event") { box.append(el("div", { class: "note" }, (m.inPerson ? "🤝 " : "👋 ") + m.text)); lastRole = null; continue; }
     const dir = m.role === "user" ? "out" : "in";
-    const parts = m.role === "assistant" ? (m.text || "").split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean) : [m.text || ""].filter(Boolean);
+    const parts = m.voice ? [] : m.role === "assistant" ? (m.text || "").split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean) : [m.text || ""].filter(Boolean);
     const nodes = parts.map((p) => el("div", { class: `bubble ${dir}` }, ...rich(p)));
+    if (m.voice) nodes.push(voiceBubble(m));
     if (m.photo) nodes.push(photoBubble(m));
     nodes.forEach((n, i) => {
       if (i === 0 && lastRole !== m.role) n.classList.add("first");
@@ -412,6 +475,55 @@ function renderMessages() {
 // *actions* in italics
 function rich(text) {
   return text.split(/\*([^*\n]+)\*/).map((s, i) => (i % 2 ? el("em", {}, s) : s));
+}
+
+function voiceBubble(m) {
+  const b = el("div", { class: "bubble in voice" });
+  if (m.voice.url) {
+    b.append(el("audio", { controls: "", preload: "none", src: m.voice.url }));
+  } else if (m.voice.error) {
+    b.append(el("div", { class: "vpending" }, "🎤 Voice note failed ",
+      el("button", { class: "btn ghost", onclick: () => makeVoice(state.current, m) }, "Try again")));
+  } else {
+    b.append(el("div", { class: "vpending" }, el("div", { class: "spin small" }), "recording a voice note…"));
+  }
+  if (m.text) b.append(el("details", {}, el("summary", {}, "Transcript"), el("div", {}, ...rich(m.text))));
+  return b;
+}
+
+// Characters' voices: chosen in the profile, otherwise guessed from their appearance.
+const VOICE_LIST = { Women: ["charlotte", "sarah", "rachel", "bella", "emily", "lily", "matilda", "domi", "elli", "dorothy"],
+  Men: ["daniel", "josh", "adam", "james", "liam", "george", "brian", "charlie", "callum", "sam", "antoni", "arnold", "fin", "bill"] };
+function voiceFor(c) {
+  if (c.voice) return c.voice;
+  const a = `${c.appearance || ""} ${c.bio || ""}`.toLowerCase();
+  return /\b(woman|girl|female|she|her|lady)\b/.test(a) ? "charlotte" : /\b(man|guy|male|he|his|boy)\b/.test(a) ? "daniel" : "sarah";
+}
+async function makeVoice(id, msg) {
+  const c = state.characters.find((x) => x.id === id);
+  delete msg.voice.error;
+  refresh(id);
+  try {
+    const { url } = await api("/api/voice", { method: "POST", body: { text: msg.text, voice: voiceFor(c) } });
+    msg.voice.url = url;
+  } catch (e) {
+    msg.voice.error = e.message;
+  }
+  saveChat(id);
+  refresh(id);
+}
+// In person, optionally hear them speak (not saved; actions in *asterisks* are skipped).
+let speaking = null;
+function speakOn() { try { return localStorage.getItem("speak") === "1"; } catch { return false; } }
+async function speakAloud(c, text) {
+  const words = text.replace(/\*[^*]*\*/g, " ").replace(/\s+/g, " ").trim();
+  if (!speakOn() || !words) return;
+  try {
+    const { url } = await api("/api/voice", { method: "POST", body: { text: words, voice: voiceFor(c) } });
+    speaking?.pause();
+    speaking = new Audio(url);
+    speaking.play().catch(() => {});
+  } catch (e) { console.error("speak failed", e); }
 }
 
 function photoBubble(m) {
@@ -459,6 +571,7 @@ function send(wantPhoto = false) {
   const msg = { id: uid(), role: "user", text, time: Date.now() };
   if (state.person[id]) msg.inPerson = true;
   state.chats[id].push(msg);
+  gameEvent("message");
   saveChat(id);
   reply(id, wantPhoto && !state.person[id]);
 }
@@ -473,7 +586,8 @@ function textOf(content) {
 
 const PHOTO_RE = /\[PHOTO:\s*([^\]]*)\]?/i;
 const SCENE_RE = /\[SCENE:\s*([^\]]*)\]?/i;
-const visible = (t) => t.replace(/\[(?:PHOTO|SCENE):[^\]]*\]?/gi, "").replace(/\n{3,}/g, "\n\n").trim();
+const VOICE_RE = /^\s*\[VOICE\]\s*/i;
+const visible = (t) => t.replace(VOICE_RE, "").replace(/\[(?:PHOTO|SCENE):[^\]]*\]?/gi, "").replace(/\n{3,}/g, "\n\n").trim();
 
 async function reply(id, wantPhoto, initiate = null) {
   const c = state.characters.find((x) => x.id === id);
@@ -490,7 +604,8 @@ async function reply(id, wantPhoto, initiate = null) {
     const r = await fetch("/api/reply", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ character: c, model: modelFor(c), messages: state.chats[id], wantPhoto, inPerson, initiate: !!initiate, gap: initiate?.gap, localTime: new Date().toString().slice(0, 24) }),
+      body: JSON.stringify({ character: c, model: modelFor(c), messages: state.chats[id], wantPhoto, inPerson, initiate: !!initiate, gap: initiate?.gap,
+        place: inPerson ? placeCtx(state.person[id]?.place) : null, outfit: outfitText(id), myOutfit: outfitText("me"), localTime: new Date().toString().slice(0, 24) }),
     });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Reply failed (${r.status})`);
     const reader = r.body.getReader(), dec = new TextDecoder();
@@ -512,6 +627,7 @@ async function reply(id, wantPhoto, initiate = null) {
         if (!delta) continue;
         raw += delta;
         msg.text = visible(raw);
+        if (!inPerson && VOICE_RE.test(raw)) msg.voice ||= {};
         if (msg.text && !added) { state.chats[id].push(msg); added = true; state.busy[id] = "streaming"; }
         if (added) refresh(id);
       }
@@ -528,7 +644,8 @@ async function reply(id, wantPhoto, initiate = null) {
     state.busy[id] = false;
     refresh(id);
     if (scene) await makePhoto(id, msg);
-    if (inPerson) sceneTick(id, view);
+    if (msg.voice) await makeVoice(id, msg);
+    if (inPerson) { sceneTick(id, view); speakAloud(c, msg.text); }
     maybeLearn(id);
     armIdle(id);
   } catch (e) {
@@ -590,8 +707,9 @@ async function makePhoto(id, msg) {
   state.busy[id] = "photo";
   refresh(id);
   try {
-    const { url } = await api("/api/photo", { method: "POST", body: { character: c, scene: msg.photo.scene } });
+    const { url, withUser } = await api("/api/photo", { method: "POST", body: { character: c, scene: msg.photo.scene, myOutfit: outfitText("me") } });
     msg.photo.url = url;
+    if (withUser) gameEvent("selfie");
   } catch (e) {
     msg.photo.error = e.message;
   }
@@ -608,6 +726,9 @@ function applyMode() {
   $("meetBtn").textContent = p ? "👋 Leave" : "🤝 Meet up";
   $("meetBtn").title = p ? "Say goodbye and go back to texting" : "Meet up in person";
   $("photoBtn").hidden = !!p;
+  $("speakBtn").hidden = !p;
+  $("speakBtn").textContent = speakOn() ? "🔊" : "🔇";
+  $("speakBtn").title = speakOn() ? "Hearing them speak (tap to mute)" : "Tap to hear them speak";
   $("input").placeholder = p ? "Say something… use *asterisks* for actions" : "Type a message";
   if (p) showScene(p.sceneUrl);
 }
@@ -631,15 +752,21 @@ function showScene(url) {
   stage.append(img);
 }
 
-function meet() {
+// placeId: where on the map you meet ("" = wherever they suggest). Called again
+// while together, it moves you both to the new place.
+function meet(placeId) {
   const id = state.current, c = current();
   if (!id || state.busy[id]) return;
-  if (state.person[id]) {
+  const place = PLACES.find((p) => p.id === placeId);
+  if (state.person[id] && placeId !== undefined) {
+    state.chats[id].push({ id: uid(), role: "event", inPerson: true, text: `You and ${c.name} headed to ${place?.name || "somewhere new"}`, time: Date.now() });
+    state.person[id].place = placeId || "";
+  } else if (state.person[id]) {
     state.chats[id].push({ id: uid(), role: "event", text: `You and ${c.name} went your separate ways`, time: Date.now() });
     state.person[id] = null;
   } else {
-    state.chats[id].push({ id: uid(), role: "event", inPerson: true, text: `You met up with ${c.name} in person`, time: Date.now() });
-    state.person[id] = { active: true, sceneUrl: "", scene: "", since: 0 };
+    state.chats[id].push({ id: uid(), role: "event", inPerson: true, text: `You met up with ${c.name}${place ? ` at ${place.name}` : " in person"}`, time: Date.now() });
+    state.person[id] = { active: true, sceneUrl: "", scene: "", since: 0, place: placeId || "" };
   }
   saveChat(id);
   applyMode();
@@ -729,7 +856,11 @@ $("input").addEventListener("keydown", (e) => {
 });
 $("send").addEventListener("click", () => send());
 $("photoBtn").addEventListener("click", () => send(true));
-$("meetBtn").addEventListener("click", meet);
+$("meetBtn").addEventListener("click", () => (state.person[state.current] ? meet() : openMap(state.current)));
+$("speakBtn").addEventListener("click", () => {
+  try { localStorage.setItem("speak", speakOn() ? "0" : "1"); } catch {}
+  applyMode();
+});
 $("back").addEventListener("click", () => { $("app").classList.remove("open"); state.current = null; renderList(); });
 $("who").addEventListener("click", () => openEditor(current()));
 $("chatAvatar").addEventListener("click", () => openEditor(current()));
@@ -780,6 +911,9 @@ function openEditor(c) {
   $("editorTitle").textContent = c ? "Edit profile" : "New character";
   const f = $("editorForm");
   for (const k of ["name", "bio", "appearance", "personality", "tendencies", "backstory", "relationship", "style", "photoStyle", "greeting", "memory"]) f.elements[k].value = editing[k] || "";
+  $("f-voice").replaceChildren(el("option", { value: "" }, "Automatic"), ...Object.entries(VOICE_LIST).map(([g, vs]) =>
+    el("optgroup", { label: g }, ...vs.map((v) => el("option", { value: v }, v[0].toUpperCase() + v.slice(1))))));
+  f.elements.voice.value = editing.voice || "";
   fillModelSelect($("f-model"), editing.model || "", true);
   $("delChar").hidden = !c;
   setAvatar($("edAvatar"), editing);
@@ -787,7 +921,7 @@ function openEditor(c) {
 }
 function formToEditing() {
   const f = $("editorForm");
-  for (const k of ["name", "bio", "appearance", "personality", "tendencies", "backstory", "relationship", "style", "photoStyle", "greeting", "memory", "model"]) editing[k] = f.elements[k].value;
+  for (const k of ["name", "bio", "appearance", "personality", "tendencies", "backstory", "relationship", "style", "photoStyle", "greeting", "memory", "model", "voice"]) editing[k] = f.elements[k].value;
 }
 $("cancelEd").addEventListener("click", () => $("editor").close());
 $("editorForm").addEventListener("submit", async (e) => {
@@ -906,6 +1040,63 @@ function showPhoto(x) {
   $("viewerCap").textContent = `${x.inPerson ? "🤝 In person" : "📷 Sent in chat"} · ${new Date(x.time).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}${x.scene ? " — " + x.scene : ""}`;
 }
 $("galleryBtn").addEventListener("click", openGallery);
+$("voiceTry").addEventListener("click", async (e) => {
+  formToEditing();
+  e.target.disabled = true;
+  try {
+    const { url } = await api("/api/voice", { method: "POST", body: { text: `Hey, it's ${editing.name || "me"}! [laughs] So, what are we doing tonight?`, voice: voiceFor(editing) } });
+    new Audio(url).play();
+  } catch (err) { alert(err.message); }
+  e.target.disabled = false;
+});
+
+// ---------- slideshow ----------
+let slide = null;
+function startSlideshow() {
+  const items = gal.items.filter((x) => gal.filter === "all" || (gal.filter === "person") === !!x.inPerson).slice().reverse();
+  if (!items.length) return;
+  $("gallery").close();
+  const box = $("slides");
+  box.hidden = false;
+  slide = { items, i: -1, paused: false, timer: null };
+  nextSlide(1);
+}
+function nextSlide(step) {
+  if (!slide) return;
+  clearTimeout(slide.timer);
+  slide.i = (slide.i + step + slide.items.length) % slide.items.length;
+  const x = slide.items[slide.i], box = $("slides");
+  const old = [...box.querySelectorAll("img")];
+  const img = el("img", { alt: x.scene || "" });
+  img.onload = () => { requestAnimationFrame(() => img.classList.add("show")); setTimeout(() => old.forEach((n) => n.remove()), 1300); };
+  img.src = x.url;
+  box.prepend(img);
+  $("slideCap").textContent = `${slide.i + 1} / ${slide.items.length} · ${new Date(x.time).toLocaleDateString([], { dateStyle: "medium" })}`;
+  if (!slide.paused) slide.timer = setTimeout(() => nextSlide(1), 4500);
+}
+function stopSlideshow() {
+  if (!slide) return;
+  clearTimeout(slide.timer);
+  slide = null;
+  $("slides").hidden = true;
+  $("slides").querySelectorAll("img").forEach((n) => n.remove());
+}
+$("slideBtn").addEventListener("click", startSlideshow);
+$("slides").addEventListener("click", (e) => {
+  const x = e.clientX / innerWidth;
+  if (e.target.closest("#slideClose")) return stopSlideshow();
+  if (x < 0.25) return nextSlide(-1);
+  if (x > 0.75) return nextSlide(1);
+  slide.paused = !slide.paused;
+  $("slidePause").hidden = !slide.paused;
+  if (!slide.paused) nextSlide(1);
+});
+document.addEventListener("keydown", (e) => {
+  if (!slide) return;
+  if (e.key === "Escape") stopSlideshow();
+  if (e.key === "ArrowRight") nextSlide(1);
+  if (e.key === "ArrowLeft") nextSlide(-1);
+});
 $("viewerBack").addEventListener("click", showGrid);
 $("viewerDel").addEventListener("click", async () => {
   const x = gal.open;
@@ -930,5 +1121,7 @@ for (const b of document.querySelectorAll("#gallery .filters button")) b.addEven
   if (!settings.userName) openSettings();
 })();
 </script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="game.js"></script>
 </body>
 </html>
