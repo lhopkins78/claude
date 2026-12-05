@@ -431,6 +431,13 @@ async function openChat(id) {
     }
     state.chats[id] = chat.messages || [];
     state.person[id] = chat.person || null;
+    // Photos still on their way when the app was closed: pick the job back up,
+    // or offer Try again if it never got started.
+    for (const m of state.chats[id]) {
+      if (!m.photo || m.photo.url || m.photo.error) continue;
+      if (m.photo.job) setTimeout(() => makePhoto(id, m), 0);
+      else m.photo.error = "interrupted";
+    }
   }
   if (!state.chats[id].length && c.greeting?.trim()) {
     state.chats[id].push({ id: uid(), role: "assistant", text: c.greeting.trim(), time: Date.now() });
@@ -712,18 +719,40 @@ function maybeAwayMessage(id) {
   reply(id, false, { gap: fmtGap(Date.now() - last.time) });
 }
 
+// Starts a photo and waits for it. Face-locked photos run as a background job on
+// the server that we check every few seconds, so no single request runs long
+// enough to time out. `holder` (a message's photo) keeps the job so it can be
+// picked up again after the app was closed.
+const photoJobs = new Set();
+async function photoJob(body, holder) {
+  let r = holder?.job ? { job: holder.job } : await api("/api/photo", { method: "POST", body });
+  let misses = 0;
+  while (r.job) {
+    if (holder && holder.job?.task !== r.job.task) { holder.job = r.job; if (body.character?.id) saveChat(body.character.id); }
+    await new Promise((ok) => setTimeout(ok, 4000));
+    try { r = await api("/api/photo/check", { method: "POST", body: { ...body, job: r.job } }); misses = 0; }
+    catch (e) { if (++misses >= 5) throw e; }
+  }
+  if (holder) delete holder.job;
+  return r;
+}
+
 async function makePhoto(id, msg) {
   const c = state.characters.find((x) => x.id === id);
+  if (photoJobs.has(msg)) return;
+  photoJobs.add(msg);
   delete msg.photo.error;
   state.busy[id] = "photo";
   refresh(id);
   try {
-    const { url, withUser } = await api("/api/photo", { method: "POST", body: { character: c, scene: msg.photo.scene, myOutfit: outfitText("me") } });
+    const { url, withUser } = await photoJob({ character: c, scene: msg.photo.scene, myOutfit: outfitText("me") }, msg.photo);
     msg.photo.url = url;
     if (withUser) gameEvent("selfie");
   } catch (e) {
     msg.photo.error = e.message;
+    delete msg.photo.job;
   }
+  photoJobs.delete(msg);
   state.busy[id] = false;
   saveChat(id);
   refresh(id);
@@ -803,7 +832,7 @@ async function updateScene(id, p) {
   state.sceneBusy[id] = true;
   if (id === state.current) updateStatus();
   try {
-    const { url } = await api("/api/photo", { method: "POST", body: { character: c, scene, inPerson: true } });
+    const { url } = await photoJob({ character: c, scene, inPerson: true });
     await new Promise((ok) => { const i = new Image(); i.onload = i.onerror = ok; i.src = url; });
     if (state.person[id] === p) {
       p.sceneUrl = url;

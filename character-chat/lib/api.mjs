@@ -182,47 +182,51 @@ function photoPrompt(c, scene, inPerson) {
 
 // In-person backgrounds use Seedream 5.5 Uncensored on Wiro when its keys are
 // set, with the character's profile picture as the reference for their face.
-const WIRO_RUN = "https://api.wiro.ai/v1/Run";
-async function wiroRun(wiro, model, params) {
+const WIRO_API = "https://api.wiro.ai/v1";
+// Wiro runs as a background task: start it, then check on it. A single request
+// waiting for the image doesn't fit Netlify's 30-second limit, and phones drop
+// long requests when the app goes to the background.
+async function wiroCall(wiro, path, payload) {
   const nonce = String(Date.now());
   const signature = createHmac("sha256", wiro.key).update(wiro.secret + nonce).digest("hex");
-  const r = await fetch(`${WIRO_RUN}/${model}/sync`, {
+  const r = await fetch(`${WIRO_API}/${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-api-key": wiro.key, "x-nonce": nonce, "x-signature": signature },
-    body: JSON.stringify({ outputFormat: "jpeg", watermark: "false", ...params }),
-    signal: AbortSignal.timeout(40_000), // leave time for the fallback within Netlify's 60s limit
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(15_000),
   });
   const j = await r.json().catch(() => ({}));
-  const task = j.tasklist?.[0];
-  const url = task?.outputs?.find((o) => o.contenttype?.startsWith("image/"))?.url;
-  if (!r.ok || !j.result || task?.pexit !== "0" || !url) {
-    throw new HttpError(502, `Wiro image failed: ${j.errors?.map((e) => e.message || e).join("; ") || task?.status || r.status}`);
-  }
-  return url;
+  const err = j.errors?.map((e) => e.message || e).join("; ");
+  if (!r.ok || !j.result) throw new HttpError(502, `Wiro: ${err || r.status}`);
+  return j;
 }
-
-// Wiro first, retrying once if the one-task-at-a-time limit is hit; null on failure
-// so the caller can fall back to Pollinations (e.g. when credit runs out).
-async function tryWiro(wiro, model, params) {
-  if (!wiro?.key || !wiro?.secret) return null;
+// Returns { task } when started, { busy: true } when Wiro's one-task-at-a-time limit is hit.
+async function wiroStart(wiro, spec) {
   try {
-    return await wiroRun(wiro, model, params).catch(async (e) => {
-      if (!/concurrent/i.test(e.message)) throw e;
-      await new Promise((ok) => setTimeout(ok, 6000));
-      return wiroRun(wiro, model, params);
-    });
+    const j = await wiroCall(wiro, `Run/${spec.model}`, { outputFormat: "jpeg", watermark: "false", ...spec.params });
+    return { task: String(j.taskid) };
   } catch (e) {
-    console.error("Wiro failed, using Pollinations:", e.message);
-    return null;
+    if (/concurrent/i.test(e.message)) return { busy: true };
+    throw e;
   }
+}
+// Returns { url } when done, { failed } when it ended without an image, {} while running.
+async function wiroCheck(wiro, task) {
+  const j = await wiroCall(wiro, "Task/Detail", { taskid: task });
+  const t = j.tasklist?.[0] || {};
+  const url = t.outputs?.find((o) => o.contenttype?.startsWith("image/") || /\.(jpe?g|png|webp)$/i.test(o.url || ""))?.url;
+  if (t.status === "task_postprocess_end" || t.status === "task_cancel") {
+    return t.pexit === "0" && url ? { url } : { failed: `Wiro task ended: ${t.status} ${t.pexit ?? ""}` };
+  }
+  return {};
 }
 
 const KEEP_FACE = "keep their faces, hair and features exactly the same, as a brand-new photo, not the reference photos' poses, clothes or backgrounds.";
 
 // In-person background: Seedream 5.5 with the character's profile picture as the face.
-function wiroInPerson(wiro, c, prompt) {
+function wiroInPerson(c, prompt) {
   const face = httpsUrl(c.avatar);
-  return tryWiro(wiro, "bytedance/seedream-5-5-uncensored", {
+  return spec("bytedance/seedream-5-5-uncensored", {
     prompt: face ? `Use the person in the reference image: ${KEEP_FACE} ${prompt}` : prompt,
     ...(face ? { inputImage: face } : {}),
     resolution: "1.5k", aspectRatio: "9:16",
@@ -230,14 +234,14 @@ function wiroInPerson(wiro, c, prompt) {
 }
 
 // A photo with both the character and the user, using both faces as references.
-function wiroTogether(wiro, c, userName, scene, myOutfit) {
+function wiroTogether(c, userName, scene, myOutfit) {
   const charFace = httpsUrl(c.avatar);
   const refs = charFace ? [charFace, ME.photo] : [ME.photo];
   const who = charFace
     ? `The first reference image is ${c.name}; the second is ${userName}.`
     : `The reference image is ${userName}.`;
   const camera = /selfie/i.test(scene) ? REALISM_PHONE : REALISM_FILM;
-  return tryWiro(wiro, "bytedance/seedream-5-5-uncensored-advanced", {
+  return spec("bytedance/seedream-5-5-uncensored-advanced", {
     prompt: `${who} Show both of them together and ${KEEP_FACE} ${scene.replace(/\.?$/, ".")} ` +
       `${c.name} is an adult: ${c.appearance?.trim() || c.name}. ${userName}: ${ME.appearance}${myOutfit ? `, wearing ${myOutfit}` : ""}. ${REALISM_LIGHT} ${camera}`,
     inputImage: refs,
@@ -246,15 +250,16 @@ function wiroTogether(wiro, c, userName, scene, myOutfit) {
 }
 
 // A chat photo of the character alone: Seedream 5.5 with their profile picture as the face.
-function wiroSolo(wiro, c, prompt) {
+function wiroSolo(c, prompt) {
   const face = httpsUrl(c.avatar);
   if (!face) return null; // nothing to lock the face to: Pollinations is as good
-  return tryWiro(wiro, "bytedance/seedream-5-5-uncensored", {
+  return spec("bytedance/seedream-5-5-uncensored", {
     prompt: `Use the person in the reference image: ${KEEP_FACE} ${prompt}`,
     inputImage: face, resolution: "1.5k", aspectRatio: "3:4",
   });
 }
 
+const spec = (model, params) => ({ model, params });
 const httpsUrl = (u) => (typeof u === "string" && u.startsWith("https://") ? u : "");
 
 async function uploadMedia(auth, buf, contentType) {
@@ -312,6 +317,7 @@ function cleanMessages(list) {
       out.photo = { scene: str(m.photo.scene, 1000) };
       if (typeof m.photo.url === "string" && m.photo.url.startsWith("https://")) out.photo.url = m.photo.url;
       if (m.photo.error) out.photo.error = str(m.photo.error, 300);
+      if (m.photo.job && typeof m.photo.job === "object") out.photo.job = { task: str(m.photo.job.task, 40), started: Number(m.photo.job.started) || 0 };
     }
     return out;
   });
@@ -484,27 +490,56 @@ export async function handleApi(req, { key, store, wiro }) {
       return new Response(r.body, { headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" } });
     }
 
-    if (req.method === "POST" && pathname === "/api/photo") {
+    // Photos. Face-locked ones run on Wiro as a background task: /api/photo starts
+    // it and returns a job, and the page calls /api/photo/check every few seconds
+    // with the same body plus the job until there's a url. Pollinations is the
+    // fallback (no Wiro keys, no face to lock to, a Wiro error or a stuck task).
+    if (req.method === "POST" && (pathname === "/api/photo" || pathname === "/api/photo/check")) {
       const c = body.character || {};
       const scene = str(body.scene, 1000).trim();
       if (!scene) throw new HttpError(400, "scene is required");
       const size = body.inPerson ? { width: 768, height: 1344, inPerson: true } : body.square ? { width: 768, height: 768 } : undefined;
       // Does the photo include the user? Characters mention them by name when it does.
       const userName = ((await store.get("settings")) || {}).userName?.trim() || "";
-      const withUser = !body.square && !body.inPerson && userName &&
-        new RegExp(`\\b${userName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(scene);
-      let url = null;
-      if (body.inPerson) url = await wiroInPerson(wiro, c, photoPrompt(c, scene, true));
-      else if (withUser) url = await wiroTogether(wiro, c, userName, scene, str(body.myOutfit, 300));
-      else if (!body.square) url = await wiroSolo(wiro, c, photoPrompt(c, scene, false));
-      url ||= await makePhoto(auth, c, withUser ? `${scene} With them: ${userName}, ${ME.appearance}.` : scene, size);
-      // Keep chat and in-person photos in the character's gallery (not avatars).
-      if (!body.square && validId(str(c.id, 64))) {
-        const g = (await store.get(`gallery/${c.id}`)) || { items: [], hidden: [] };
-        g.items.push({ url, scene, inPerson: !!body.inPerson, time: Date.now() });
-        await store.set(`gallery/${c.id}`, g);
+      const withUser = !!(!body.square && !body.inPerson && userName &&
+        new RegExp(`\\b${userName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(scene));
+      const plan = !wiro?.key || !wiro?.secret ? null
+        : body.inPerson ? wiroInPerson(c, photoPrompt(c, scene, true))
+        : withUser ? wiroTogether(c, userName, scene, str(body.myOutfit, 300))
+        : !body.square ? wiroSolo(c, photoPrompt(c, scene, false)) : null;
+      const job = pathname === "/api/photo/check" && body.job && typeof body.job === "object"
+        ? { task: str(body.job.task, 40), started: Number(body.job.started) || Date.now() } : null;
+      const age = job ? Date.now() - job.started : 0;
+
+      const done = async (url) => {
+        // Keep chat and in-person photos in the character's gallery (not avatars).
+        if (!body.square && validId(str(c.id, 64))) {
+          const g = (await store.get(`gallery/${c.id}`)) || { items: [], hidden: [] };
+          if (!g.items.some((x) => x.url === url)) g.items.push({ url, scene, inPerson: !!body.inPerson, time: Date.now() });
+          await store.set(`gallery/${c.id}`, g);
+        }
+        return json(200, { url, withUser });
+      };
+      const fallback = async (why) => {
+        if (why) console.error("Wiro failed, using Pollinations:", why);
+        return done(await makePhoto(auth, c, withUser ? `${scene} With them: ${userName}, ${ME.appearance}.` : scene, size));
+      };
+      if (!plan) return fallback();
+      try {
+        if (job?.task) {
+          const r = await wiroCheck(wiro, job.task);
+          if (r.url) return done(r.url);
+          if (r.failed) return fallback(r.failed);
+          if (age > 150_000) return fallback("Wiro task took too long");
+          return json(200, { job });
+        }
+        // Not started yet (or Wiro was busy with another photo): start it.
+        if (age > 45_000) return fallback("Wiro stayed busy");
+        const r = await wiroStart(wiro, plan);
+        return json(200, { job: { task: r.task || "", started: job?.started || Date.now() } });
+      } catch (e) {
+        return fallback(e.message);
       }
-      return json(200, { url, withUser: !!withUser });
     }
 
     // A voice note: ElevenLabs speech via Pollinations, stored on the media host.
