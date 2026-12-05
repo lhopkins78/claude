@@ -223,13 +223,17 @@ async function wiroCheck(wiro, task) {
 
 const KEEP_FACE = "keep their faces, hair and features exactly the same, as a brand-new photo, not the reference photos' poses, clothes or backgrounds.";
 
-// In-person background: Seedream 5.5 with the character's profile picture as the face.
+// All Wiro photos use Seedream 5 Pro (uncensored): the best likeness and realism.
+// 1k is $0.045 a photo, 2k $0.09; in-person backgrounds change every reply, so 1k.
+const WIRO_MODEL = "bytedance/seedream-v5-pro-uncensored";
+
+// In-person background, with the character's profile picture as the face.
 function wiroInPerson(c, prompt) {
   const face = httpsUrl(c.avatar);
-  return spec("bytedance/seedream-5-5-uncensored", {
+  return spec(WIRO_MODEL, {
     prompt: face ? `Use the person in the reference image: ${KEEP_FACE} ${prompt}` : prompt,
-    ...(face ? { inputImage: face } : {}),
-    resolution: "1.5k", aspectRatio: "9:16",
+    ...(face ? { inputImage: [face] } : {}),
+    resolution: "1k", aspectRatio: "9:16",
   });
 }
 
@@ -241,11 +245,11 @@ function wiroTogether(c, userName, scene, myOutfit) {
     ? `The first reference image is ${c.name}; the second is ${userName}.`
     : `The reference image is ${userName}.`;
   const camera = /selfie/i.test(scene) ? REALISM_PHONE : REALISM_FILM;
-  return spec("bytedance/seedream-5-5-uncensored-advanced", {
+  return spec(WIRO_MODEL, {
     prompt: `${who} Show both of them together and ${KEEP_FACE} ${scene.replace(/\.?$/, ".")} ` +
       `${c.name} is an adult: ${c.appearance?.trim() || c.name}. ${userName}: ${ME.appearance}${myOutfit ? `, wearing ${myOutfit}` : ""}. ${REALISM_LIGHT} ${camera}`,
     inputImage: refs,
-    width: 1152, height: 1536,
+    resolution: "2k", aspectRatio: "3:4",
   });
 }
 
@@ -253,9 +257,9 @@ function wiroTogether(c, userName, scene, myOutfit) {
 function wiroSolo(c, prompt) {
   const face = httpsUrl(c.avatar);
   if (!face) return null; // nothing to lock the face to: Pollinations is as good
-  return spec("bytedance/seedream-5-5-uncensored", {
+  return spec(WIRO_MODEL, {
     prompt: `Use the person in the reference image: ${KEEP_FACE} ${prompt}`,
-    inputImage: face, resolution: "1.5k", aspectRatio: "3:4",
+    inputImage: [face], resolution: "2k", aspectRatio: "3:4",
   });
 }
 
@@ -530,11 +534,11 @@ export async function handleApi(req, { key, store, wiro }) {
           const r = await wiroCheck(wiro, job.task);
           if (r.url) return done(r.url);
           if (r.failed) return fallback(r.failed);
-          if (age > 150_000) return fallback("Wiro task took too long");
+          if (age > 180_000) return fallback("Wiro task took too long");
           return json(200, { job });
         }
         // Not started yet (or Wiro was busy with another photo): start it.
-        if (age > 45_000) return fallback("Wiro stayed busy");
+        if (age > 90_000) return fallback("Wiro stayed busy");
         const r = await wiroStart(wiro, plan);
         return json(200, { job: { task: r.task || "", started: job?.started || Date.now() } });
       } catch (e) {

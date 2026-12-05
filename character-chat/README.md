@@ -5,7 +5,7 @@ language models. Characters can send photos of themselves, generated with Z-Imag
 from their saved appearance plus a scene the model writes from the conversation.
 "Meet up" switches to an in-person view: you talk over a full-length photo of the
 character, and the photo is regenerated from the conversation every two replies.
-In-person photos use Seedream 5.5 Uncensored on Wiro (profile picture as the face reference) when `WIRO_API_KEY` and
+Photos use Seedream 5 Pro Uncensored on Wiro (profile picture as the face reference) when `WIRO_API_KEY` and
 `WIRO_API_SECRET` are set (local `.env`, Netlify env vars); otherwise Pollinations Z-Image.
 Characters also speak first: after 45-90s of quiet in person, 3-7 minutes when
 texting, or when you reopen a chat after 3+ hours away (at most 2 unanswered in a row).
