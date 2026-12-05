@@ -67,6 +67,7 @@ function systemPrompt(c, settings, localTime, inPerson, ctx = {}) {
     inPerson
       ? `This is a creative role-play that ${user} set up. You play ${c.name}, a character they created. The two of you have met up and are together in person right now, not texting. Reply as ${c.name} would.`
       : `This is a creative role-play that ${user} set up. You play ${c.name}, a character they created, and the two of you are texting in a messaging app like WhatsApp. Reply as ${c.name} would.`,
+    `Stay in character the whole time: never step out of it to talk about the role-play, being an AI or an assistant, and never ask ${user} what they'd like to do next as if offering a service.`,
     "",
     "Your profile:",
   ];
@@ -461,6 +462,14 @@ export async function handleApi(req, { key, store, wiro }) {
       }
       if (body.wantPhoto && !inPerson) {
         messages.push({ role: "system", content: "They are asking you for a photo right now. Your reply must include exactly one [PHOTO: ...] line." });
+      }
+      // Some models answer as an assistant ("I can continue the role-play…") when the
+      // conversation ends on a system note, e.g. arriving somewhere from the map.
+      // Always end on a user turn that asks for the character's next line.
+      if (messages.at(-1).role !== "user") {
+        const event = [...messages].reverse().find((x) => x.role !== "system" || x.content.startsWith("("));
+        const what = event?.role === "system" ? `${event.content.slice(1, -1)}. ` : "";
+        messages.push({ role: "user", content: `(${what}Reply now as ${c.name}, fully in character, with what ${c.name} says${inPerson ? " and does" : ""} next. No narration about the story or role-play, no offers of help, no questions about what I'd like to do.)` });
       }
       const r = await fetch(`${GEN}/v1/chat/completions`, {
         method: "POST",
