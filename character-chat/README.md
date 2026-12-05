@@ -39,3 +39,4 @@ project's environment variables.
 - **Chat photos** use the character's avatar as a face reference on Wiro when the keys are set.
 - **Gallery slideshow:** tap ▶ Slideshow in a character's gallery.
 - **Map of Auckland** (🗺️, or 🤝 Meet up): meet characters at places, which costs money from your bank account. Quests unlock more places and pay bonuses. Pay day adds $60 a day. Newmarket and Commercial Bay sell outfits for characters or for you, and characters know what they and you are wearing. All of this is saved in one `game` document (`/api/game`), and the rules are in `public/game.js`.
+- **Homes:** set your address and describe your home in Settings, and do the same for each character in their profile. Addresses are looked up on OpenStreetMap (Nominatim) from the browser. If one isn't found, its pin waits near the city centre until you use 📍 Move pin. Visiting a home or inviting someone over is free, and characters know where you both live.

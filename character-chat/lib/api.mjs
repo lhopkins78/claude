@@ -86,6 +86,8 @@ function systemPrompt(c, settings, localTime, inPerson, ctx = {}) {
   lines.push("", `What ${user} looks like: ${ME.appearance}.`);
   if (localTime) lines.push("", `Their local date and time right now: ${localTime}.`);
   lines.push("", "You both live in Auckland, New Zealand.");
+  if (c.address?.trim() || c.home?.trim()) lines.push(`Your home${c.address?.trim() ? ` is at ${c.address.trim()}` : ""}.${c.home?.trim() ? ` ${c.home.trim()}` : ""}`);
+  if (settings.homeAddress?.trim() || settings.home?.trim()) lines.push(`${user}'s home${settings.homeAddress?.trim() ? ` is at ${settings.homeAddress.trim()}` : ""}.${settings.home?.trim() ? ` ${settings.home.trim()}` : ""}`);
   if (ctx.outfit) lines.push(`${user} bought you this outfit and you're wearing it these days: ${ctx.outfit}.`);
   if (inPerson && ctx.place) lines.push(`Right now you're together at ${ctx.place.name}: ${ctx.place.about}`);
   if (ctx.myOutfit) lines.push(`${user} is wearing: ${ctx.myOutfit}.`);
@@ -279,6 +281,7 @@ async function makePhoto(auth, c, scene, { width = 768, height = 1024, inPerson 
 const CHARACTER_FIELDS = {
   name: 80, avatar: 500, bio: 2000, appearance: 2000, personality: 3000, tendencies: 3000,
   backstory: 4000, relationship: 1000, style: 1500, memory: 4000, photoStyle: 500, greeting: 1000, model: 200, voice: 40,
+  address: 200, home: 1500, homeAt: 40,
 };
 function cleanCharacter(id, body) {
   const c = { id };
@@ -322,7 +325,7 @@ function cleanPerson(p) {
     sceneUrl: typeof p.sceneUrl === "string" && p.sceneUrl.startsWith("https://") ? p.sceneUrl : "",
     scene: str(p.scene, 1000),
     since: Math.max(0, Math.min(99, Number(p.since) || 0)),
-    place: str(p.place, 40),
+    place: str(p.place, 60),
   };
 }
 
@@ -377,7 +380,8 @@ export async function handleApi(req, { key, store, wiro }) {
     if (pathname === "/api/settings") {
       if (req.method === "GET") return json(200, (await store.get("settings")) || {});
       if (req.method === "PUT") {
-        const s = { userName: str(body.userName, 80), userAbout: str(body.userAbout, 2000), defaultModel: str(body.defaultModel, 200) };
+        const s = { userName: str(body.userName, 80), userAbout: str(body.userAbout, 2000), defaultModel: str(body.defaultModel, 200),
+          homeAddress: str(body.homeAddress, 200), home: str(body.home, 1500), homeAt: str(body.homeAt, 40) };
         await store.set("settings", s);
         return json(200, s);
       }

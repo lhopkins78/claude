@@ -51,6 +51,8 @@ const QUESTS = [
   { id: "westcoast", name: "West coast", hint: "Road trip to Piha", test: (s) => s.visits.piha, reward: 200, unlock: ["waiheke"] },
   { id: "island", name: "Island life", hint: "Take the ferry to Waiheke", test: (s) => s.visits.waiheke, reward: 300, unlock: [] },
   { id: "chatter", name: "Chatterbox", hint: "Send 100 messages", test: (s) => s.messages >= 100, reward: 100, unlock: [] },
+  { id: "nightin", name: "Night in", hint: "Invite someone over to your place", test: (s) => s.homes?.mine, reward: 60, unlock: [] },
+  { id: "theirplace", name: "Their place", hint: "Visit someone at their home", test: (s) => s.homes?.theirs, reward: 60, unlock: [] },
   { id: "explorer", name: "Explorer", hint: "Visit 8 different places", test: (s) => Object.keys(s.visits).length >= 8, reward: 250, unlock: [] },
 ];
 const UNLOCKED_BY = {};
@@ -118,10 +120,46 @@ async function gameEvent(kind) {
   checkQuests();
 }
 
+// ---------- homes ----------
+// Your home (from Settings) and each character's (from their profile), placed on
+// the map by looking the address up on OpenStreetMap, or with Move pin.
+const CENTRE = [-36.862, 174.77];
+function parseAt(v) {
+  const m = /^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(v || "");
+  return m ? [+m[1], +m[2]] : null;
+}
+async function geocode(q) {
+  try {
+    const url = "https://nominatim.openstreetmap.org/search?" + new URLSearchParams({ q, format: "jsonv2", limit: "1", countrycodes: "nz", viewbox: "174.4,-36.6,175.2,-37.1" });
+    const r = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { Accept: "application/json" } });
+    const [hit] = r.ok ? await r.json() : [];
+    return hit ? `${(+hit.lat).toFixed(5)},${(+hit.lon).toFixed(5)}` : null;
+  } catch { return null; }
+}
+function homes() {
+  const st = state.settings || {}, list = [];
+  if (st.homeAddress?.trim() || st.home?.trim() || st.homeAt)
+    list.push({ id: "home:me", owner: "me", name: "your place", title: "🏠 Your place", at: parseAt(st.homeAt), address: st.homeAddress || "", about: st.home || "" });
+  for (const c of state.characters) if (c.address?.trim() || c.home?.trim() || c.homeAt)
+    list.push({ id: `home:${c.id}`, owner: c.id, name: `${c.name}'s place`, title: `🏡 ${c.name}'s place`, at: parseAt(c.homeAt), address: c.address || "", about: c.home || "", avatar: c.avatar });
+  // Homes without a location wait in a ring around the city centre until moved.
+  list.forEach((h, i) => { if (!h.at) { h.unset = true; h.at = [CENTRE[0] + 0.012 * Math.sin(i * 1.3), CENTRE[1] + 0.016 * Math.cos(i * 1.3)]; } });
+  return list;
+}
+function findPlace(id) {
+  return id ? PLACES.find((p) => p.id === id) || homes().find((h) => h.id === id) : null;
+}
+
 // What reply() sends so they know where you are and what you're wearing.
-function placeCtx(placeId) {
+function placeCtx(placeId, forId) {
   const p = PLACES.find((x) => x.id === placeId);
-  return p ? { name: p.name, about: p.about } : null;
+  if (p) return { name: p.name, about: p.about };
+  const h = homes().find((x) => x.id === placeId);
+  if (!h) return null;
+  const where = h.address ? ` (${h.address})` : "";
+  if (h.owner === forId) return { name: `your own home${where}`, about: h.about || "your home" };
+  if (h.owner === "me") return { name: `${state.settings.userName || "their"}'s home${where}`, about: h.about || "their home" };
+  return { name: h.name + where, about: h.about || "a friend's home" };
 }
 function outfitText(who) {
   return (game && ITEMS[game.outfit?.[who]]?.wear) || "";
@@ -167,6 +205,47 @@ function drawMarkers() {
     const icon = L.divIcon({ className: "pin" + (open ? "" : " locked") + (here ? " here" : ""), html: `<span>${open ? p.emoji : "🔒"}</span>`, iconSize: [40, 40], iconAnchor: [20, 20] });
     L.marker([p.lat, p.lng], { icon, title: p.name }).addTo(layer).bindPopup(() => popupFor(p), { minWidth: 220 });
   }
+  for (const h of homes()) {
+    const here = mapWith && state.person[mapWith]?.place === h.id;
+    const face = el("span", {}, h.avatar ? "" : "🏠");
+    if (h.avatar) face.style.backgroundImage = `url("${encodeURI(h.avatar)}")`;
+    const html = el("div", {}, face, h.avatar ? el("i", {}, "🏠") : null);
+    const icon = L.divIcon({ className: "pin home" + (h.unset ? " unset" : "") + (here ? " here" : ""), html, iconSize: [44, 44], iconAnchor: [22, 22] });
+    L.marker(h.at, { icon, title: h.title.slice(2).trim(), zIndexOffset: 500 }).addTo(layer).bindPopup(() => homePopup(h), { minWidth: 220 });
+  }
+}
+function homePopup(h) {
+  const box = el("div", { class: "pop" }, el("b", {}, h.title));
+  if (h.address) box.append(el("p", { class: "muted" }, h.address));
+  if (h.about) box.append(el("p", { class: "muted" }, h.about));
+  if (h.unset) box.append(el("p", { class: "muted" }, "📍 Location not set yet — use Move pin."));
+  const c = state.characters.find((x) => x.id === (h.owner === "me" ? mapWith : h.owner));
+  if (c) {
+    const together = !!state.person[c.id];
+    const label = h.owner === "me" ? (together ? `Head back to yours with ${c.name}` : `Invite ${c.name} over`)
+      : together ? `Head back to ${c.name}'s` : `Visit ${c.name}`;
+    box.append(el("button", { class: "btn", onclick: () => goTo(h, c) }, `${label} · free`));
+  }
+  box.append(el("button", { class: "btn ghost", onclick: () => pickHome(h) }, "📍 Move pin"));
+  return box;
+}
+function pickHome(h) {
+  map.closePopup();
+  toast(`Tap the map where ${h.name} is`);
+  $("mapEl").classList.add("picking");
+  map.once("click", async (e) => {
+    $("mapEl").classList.remove("picking");
+    const homeAt = `${e.latlng.lat.toFixed(5)},${e.latlng.lng.toFixed(5)}`;
+    try {
+      if (h.owner === "me") state.settings = await api("/api/settings", { method: "PUT", body: { ...state.settings, homeAt } });
+      else {
+        const c = state.characters.find((x) => x.id === h.owner);
+        Object.assign(c, await api(`/api/characters/${c.id}`, { method: "PUT", body: { ...c, homeAt } }));
+      }
+      drawMarkers();
+      toast(`📍 Moved ${h.name}`);
+    } catch (err) { toast(err.message); }
+  });
 }
 function popupFor(p) {
   const c = state.characters.find((x) => x.id === mapWith);
@@ -189,10 +268,13 @@ function popupFor(p) {
 }
 async function goTo(p, c) {
   if (state.busy[c.id]) return toast(`${c.name} is busy typing…`);
-  if (game.balance < p.cost) return toast(`Not enough money (${money(game.balance)}). Complete quests or wait for pay day.`);
+  if (game.balance < (p.cost || 0)) return toast(`Not enough money (${money(game.balance)}). Complete quests or wait for pay day.`);
   if (p.cost) txn(`${p.name} with ${c.name}`, -p.cost);
   const fresh = !state.person[c.id];
-  game.stats.visits[p.id] = (game.stats.visits[p.id] || 0) + 1;
+  if (p.owner) {
+    const k = p.owner === "me" ? "mine" : "theirs";
+    (game.stats.homes ||= {})[k] = (game.stats.homes[k] || 0) + 1;
+  } else game.stats.visits[p.id] = (game.stats.visits[p.id] || 0) + 1;
   if (fresh) game.stats.meetups++;
   checkQuests();
   closeMap();

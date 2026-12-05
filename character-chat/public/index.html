@@ -145,6 +145,13 @@
   .pin { display: grid; place-items: center; }
   .pin span { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.35); font-size: 21px; border: 2px solid var(--accent); }
   .pin.locked span { background: #ddd; border-color: #999; font-size: 16px; filter: grayscale(1); opacity: .85; }
+  .pin.home > div { position: relative; width: 44px; height: 44px; display: grid; place-items: center; }
+  .pin.home span { width: 42px; height: 42px; background: #fff center / cover no-repeat; border-color: #ff9800; }
+  .pin.home i { position: absolute; right: -4px; bottom: -4px; font-style: normal; font-size: 15px; background: #fff; border-radius: 50%; width: 22px; height: 22px; display: grid; place-items: center; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+  .pin.home.unset span { border-style: dashed; }
+  .pin.home.here span { border-color: #e91e63; }
+  #mapEl.picking { cursor: crosshair; }
+  .pop .btn { margin: 4px 6px 0 0; }
   .pin.here span { border-color: #e91e63; box-shadow: 0 0 0 4px rgba(233,30,99,.35); }
   .pop p { margin: 6px 0; }
   .muted { color: var(--muted); font-size: 13px; }
@@ -252,6 +259,8 @@
       <label for="f-style">How they text</label><input id="f-style" name="style" placeholder="e.g. lowercase, lots of emoji, short bursts">
       <label for="f-photoStyle">Photo style <span class="hint">optional</span></label><input id="f-photoStyle" name="photoStyle" placeholder="Candid photo, authentic and unposed (skin texture and film look are always added)">
       <label for="f-greeting">First message <span class="hint">optional, they send it when you first open the chat</span></label><input id="f-greeting" name="greeting">
+      <label for="f-address">Home address <span class="hint">puts their place on the map</span></label><input id="f-address" name="address" placeholder="e.g. 12 Franklin Road, Ponsonby">
+      <label for="f-home">Their home <span class="hint">what it's like</span></label><textarea id="f-home" name="home" placeholder="e.g. a sunny top-floor apartment with plants everywhere and a balcony over the street"></textarea>
       <label for="f-memory">Things they remember <span class="hint">updated automatically as you chat; you can edit it too</span></label><textarea id="f-memory" name="memory"></textarea>
       <label for="f-voice">Voice <span class="hint">for voice notes and when you meet</span></label>
       <div style="display:flex;gap:8px"><select id="f-voice" name="voice"></select><button type="button" class="btn ghost" id="voiceTry">▶ Hear</button></div>
@@ -272,6 +281,8 @@
     <div class="body">
       <label for="s-userName">Your name <span class="hint">what characters call you</span></label><input id="s-userName" name="userName">
       <label for="s-userAbout">About you <span class="hint">optional, shared with every character</span></label><textarea id="s-userAbout" name="userAbout"></textarea>
+      <label for="s-homeAddress">Your home address <span class="hint">puts your place on the map</span></label><input id="s-homeAddress" name="homeAddress" placeholder="e.g. 5 Queen Street, Auckland">
+      <label for="s-home">Your home <span class="hint">what it's like, shared with characters</span></label><textarea id="s-home" name="home" placeholder="e.g. a 1920s villa with a big deck and a lemon tree"></textarea>
       <label for="s-defaultModel">Default language model</label><select id="s-defaultModel" name="defaultModel"></select>
     </div>
     <footer><button type="button" class="btn ghost" id="cancelSet">Cancel</button><button class="btn">Save</button></footer>
@@ -605,7 +616,7 @@ async function reply(id, wantPhoto, initiate = null) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ character: c, model: modelFor(c), messages: state.chats[id], wantPhoto, inPerson, initiate: !!initiate, gap: initiate?.gap,
-        place: inPerson ? placeCtx(state.person[id]?.place) : null, outfit: outfitText(id), myOutfit: outfitText("me"), localTime: new Date().toString().slice(0, 24) }),
+        place: inPerson ? placeCtx(state.person[id]?.place, id) : null, outfit: outfitText(id), myOutfit: outfitText("me"), localTime: new Date().toString().slice(0, 24) }),
     });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Reply failed (${r.status})`);
     const reader = r.body.getReader(), dec = new TextDecoder();
@@ -757,7 +768,7 @@ function showScene(url) {
 function meet(placeId) {
   const id = state.current, c = current();
   if (!id || state.busy[id]) return;
-  const place = PLACES.find((p) => p.id === placeId);
+  const place = findPlace(placeId);
   if (state.person[id] && placeId !== undefined) {
     state.chats[id].push({ id: uid(), role: "event", inPerson: true, text: `You and ${c.name} headed to ${place?.name || "somewhere new"}`, time: Date.now() });
     state.person[id].place = placeId || "";
@@ -910,7 +921,7 @@ function openEditor(c) {
   editing = c ? { ...c } : { id: uid(), createdAt: Date.now() };
   $("editorTitle").textContent = c ? "Edit profile" : "New character";
   const f = $("editorForm");
-  for (const k of ["name", "bio", "appearance", "personality", "tendencies", "backstory", "relationship", "style", "photoStyle", "greeting", "memory"]) f.elements[k].value = editing[k] || "";
+  for (const k of ["name", "bio", "appearance", "personality", "tendencies", "backstory", "relationship", "style", "photoStyle", "greeting", "memory", "address", "home"]) f.elements[k].value = editing[k] || "";
   $("f-voice").replaceChildren(el("option", { value: "" }, "Automatic"), ...Object.entries(VOICE_LIST).map(([g, vs]) =>
     el("optgroup", { label: g }, ...vs.map((v) => el("option", { value: v }, v[0].toUpperCase() + v.slice(1))))));
   f.elements.voice.value = editing.voice || "";
@@ -921,7 +932,7 @@ function openEditor(c) {
 }
 function formToEditing() {
   const f = $("editorForm");
-  for (const k of ["name", "bio", "appearance", "personality", "tendencies", "backstory", "relationship", "style", "photoStyle", "greeting", "memory", "model", "voice"]) editing[k] = f.elements[k].value;
+  for (const k of ["name", "bio", "appearance", "personality", "tendencies", "backstory", "relationship", "style", "photoStyle", "greeting", "memory", "model", "voice", "address", "home"]) editing[k] = f.elements[k].value;
 }
 $("cancelEd").addEventListener("click", () => $("editor").close());
 $("editorForm").addEventListener("submit", async (e) => {
@@ -929,6 +940,11 @@ $("editorForm").addEventListener("submit", async (e) => {
   formToEditing();
   $("saveChar").disabled = true;
   try {
+    const before = state.characters.find((x) => x.id === editing.id);
+    if (editing.address.trim() && (editing.address !== before?.address || !editing.homeAt)) {
+      editing.homeAt = (await geocode(editing.address)) || "";
+      if (!editing.homeAt) toast(`Couldn't find “${editing.address}” — open the map and use Move pin on ${editing.name}'s place.`);
+    }
     const saved = await api(`/api/characters/${editing.id}`, { method: "PUT", body: editing });
     const i = state.characters.findIndex((x) => x.id === saved.id);
     if (i >= 0) state.characters[i] = { ...state.characters[i], ...saved };
@@ -989,6 +1005,8 @@ function openSettings() {
   const f = $("settingsForm");
   f.elements.userName.value = state.settings.userName || "";
   f.elements.userAbout.value = state.settings.userAbout || "";
+  f.elements.homeAddress.value = state.settings.homeAddress || "";
+  f.elements.home.value = state.settings.home || "";
   fillModelSelect($("s-defaultModel"), state.settings.defaultModel || DEFAULT_MODEL, false);
   $("settings").showModal();
 }
@@ -998,7 +1016,14 @@ $("settingsForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = e.target;
   try {
-    state.settings = await api("/api/settings", { method: "PUT", body: { userName: f.elements.userName.value, userAbout: f.elements.userAbout.value, defaultModel: f.elements.defaultModel.value } });
+    const homeAddress = f.elements.homeAddress.value;
+    let homeAt = state.settings.homeAt || "";
+    if (homeAddress.trim() && (homeAddress !== state.settings.homeAddress || !homeAt)) {
+      homeAt = (await geocode(homeAddress)) || "";
+      if (!homeAt) toast(`Couldn't find “${homeAddress}” — open the map and use Move pin on your place.`);
+    }
+    state.settings = await api("/api/settings", { method: "PUT", body: { userName: f.elements.userName.value, userAbout: f.elements.userAbout.value,
+      defaultModel: f.elements.defaultModel.value, homeAddress, home: f.elements.home.value, homeAt } });
     $("settings").close();
   } catch (err) { alert(err.message); }
 });
